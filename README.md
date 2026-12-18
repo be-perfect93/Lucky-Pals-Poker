@@ -1,1 +1,1 @@
-# Lucky-Pals-Poker
+# Lucky Pal Poker

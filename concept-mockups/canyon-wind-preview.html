@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nền Canyon Outpost</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #fff1d7;
+      background: #1b110d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100svh;
+      margin: 0;
+      padding: clamp(16px, 4vw, 48px);
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 32%, #3b271c, transparent 68%);
+    }
+
+    main { width: min(100%, 1152px); }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font: 700 clamp(20px, 3vw, 30px)/1.2 system-ui, sans-serif;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid #bd8d5c;
+      border-radius: 8px;
+      background: #3a261b;
+      color: inherit;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:focus-visible { outline: 2px solid #ffdb9f; outline-offset: 3px; }
+
+    .scene {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      aspect-ratio: 9 / 4;
+      border: 1px solid #a97346;
+      border-radius: 12px;
+      background: #3a706b;
+    }
+
+    .backdrop {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(clamp(.8px, .17vw, 2px));
+      transform: scale(1.018);
+    }
+
+    .wind {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      mask-image: linear-gradient(90deg, transparent, #000 17%, #000 96%);
+    }
+
+    .gust {
+      position: absolute;
+      left: 0;
+      top: var(--top);
+      width: var(--width);
+      height: var(--height);
+      background:
+        radial-gradient(ellipse at 61% 46%, #fff2cb90, transparent 54%),
+        radial-gradient(ellipse at 43% 66%, #edc08c80, transparent 63%),
+        radial-gradient(ellipse at 30% 45%, #e6a56866, transparent 62%);
+      border-radius: 50%;
+      filter: blur(clamp(2px, .6vw, 7px));
+      animation: drift var(--duration) linear var(--delay) infinite;
+    }
+
+    .gust--far { --top: 43%; --width: 68%; --height: 12%; --duration: 13s; --delay: -5s; --strength: .32; }
+    .gust--mid { --top: 60%; --width: 76%; --height: 18%; --duration: 9s; --delay: -3s; --strength: .60; }
+    .gust--near { --top: 76%; --width: 82%; --height: 24%; --duration: 7s; --delay: -5.5s; --strength: .72; }
+
+    .gust--near::after {
+      content: "";
+      position: absolute;
+      inset: 22% 3% 22% 18%;
+      background:
+        radial-gradient(ellipse 33% 9% at 59% 39%, #ffe5b198, transparent),
+        radial-gradient(ellipse 38% 12% at 35% 62%, #f9cb9790, transparent);
+    }
+
+    .grains {
+      position: absolute;
+      top: 55%;
+      left: 0;
+      width: 55%;
+      height: 42%;
+      background:
+        radial-gradient(ellipse at 13% 67%, #ffe6b9a0 0 1px, transparent 2px),
+        radial-gradient(ellipse at 22% 38%, #ffe6b98c 0 1px, transparent 2px),
+        radial-gradient(ellipse at 31% 70%, #ffda9d9c 0 .8px, transparent 1.8px),
+        radial-gradient(ellipse at 46% 46%, #fff0c09c 0 1px, transparent 2px),
+        radial-gradient(ellipse at 61% 61%, #ffe6b9a0 0 .8px, transparent 1.8px),
+        radial-gradient(ellipse at 72% 32%, #fff0c0a0 0 1px, transparent 2px),
+        radial-gradient(ellipse at 87% 60%, #ffe6b997 0 1px, transparent 2px);
+      --strength: .63;
+      animation: drift 5.6s linear -2.8s infinite;
+    }
+
+    @keyframes drift {
+      0% { opacity: 0; transform: translate3d(-105%, 9%, 0) skewY(-3deg); }
+      24%, 64% { opacity: var(--strength); }
+      100% { opacity: 0; transform: translate3d(195%, -9%, 0) skewY(-3deg); }
+    }
+
+    .scene.is-paused .wind > * { animation-play-state: paused; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Nền Canyon Outpost</h1>
+      <button id="wind-control" type="button" aria-controls="wind">Tạm dừng gió</button>
+    </header>
+    <div class="scene">
+      <img class="backdrop" src="../assets/canyon-outpost/canyon-backdrop.jpg" alt="Hẻm núi sa mạc với đèn lồng ở tiền cảnh">
+      <div class="wind" id="wind" aria-hidden="true">
+        <div class="gust gust--far"></div>
+        <div class="gust gust--mid"></div>
+        <div class="gust gust--near"></div>
+        <div class="grains"></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const scene = document.querySelector('.scene');
+    const button = document.querySelector('#wind-control');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    function setPaused(paused) {
+      scene.classList.toggle('is-paused', paused);
+      button.textContent = paused ? 'Phát hiệu ứng gió' : 'Tạm dừng gió';
+    }
+
+    setPaused(reducedMotion.matches);
+    reducedMotion.addEventListener('change', event => setPaused(event.matches));
+    button.addEventListener('click', () => setPaused(!scene.classList.contains('is-paused')));
+  </script>
+</body>
+</html>

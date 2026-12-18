@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Poker Trên Dưới</title>
-<meta name="claude:search" content="Prototype game bài Hi-Lo dọc màn hình: chọn 1 trong 3 đồng minh (Thỏ cao bồi, Trâu hiệp sĩ, Hề joker) với buff riêng, rồi đoán lá kế cao hơn, thấp hơn, chất hoặc màu qua 5 hoặc 6 lượt. Các lá trên bàn ghép thành tay poker để nhân thưởng, có nhận sớm. Giao diện casino tím hồng kiểu game mobile.">
+<title>Lucky Pal Poker</title>
+<meta name="claude:search" content="Lucky Pal Poker is a portrait Hi-Lo card game prototype set in a Texas saloon. Choose Cowboy Rabbit, Buffalo Knight, or Joker, then guess the next card's rank, suit, or color over five or six turns. Build a poker hand to multiply your winnings, or cash out early.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -20,7 +20,6 @@ button{font-family:inherit;cursor:pointer}
 .avatar{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--ac));display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 0 0 3px var(--ac),0 0 18px var(--ac);flex:none}
 .allyInfo{flex:1;display:flex;flex-direction:column;gap:3px}
 .allyName{font-weight:900;font-size:15px;display:flex;align-items:center;gap:6px}
-.chg{font-size:11px;font-weight:800;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;border-radius:8px;padding:2px 8px}
 .small{font-size:12px;color:#d9c8ff;font-weight:700;line-height:1.35}
 .small b{color:#ffd76a}
 .curBox{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none}
@@ -61,6 +60,12 @@ button{font-family:inherit;cursor:pointer}
 .formula .tot{background:linear-gradient(#ffe066,#ffae00);color:#3a1d00}
 .formula .tot small{color:#6b3d00}
 /* paytable */
+.handfx{position:fixed;z-index:50;pointer-events:none;white-space:nowrap;text-align:center;font:900 clamp(24px,8vw,34px)/1.1 Georgia,"Times New Roman",serif;color:#ffe066;text-shadow:0 3px 0 #7a3a00,0 0 14px #000,0 0 22px #ff9d00}
+.handfx small{display:block;font:800 12px/1.3 system-ui,sans-serif;color:#fff1ce;text-shadow:0 1px 3px #000}
+.mp{position:fixed;z-index:50;pointer-events:none;left:0;top:0;padding:2px 9px;border-radius:999px;font:900 14px/1.3 system-ui,sans-serif;color:#3a1d00;background:linear-gradient(#fff0a0,#ffae00);border:1px solid #fff3b1;box-shadow:0 0 10px #ffc136}
+.card.hl{border-color:#ffdf8a;animation:hlp .7s ease-in-out infinite alternate}
+.slot:nth-child(2) .card.hl{animation-delay:.07s}.slot:nth-child(3) .card.hl{animation-delay:.14s}.slot:nth-child(4) .card.hl{animation-delay:.21s}.slot:nth-child(5) .card.hl{animation-delay:.28s}.slot:nth-child(6) .card.hl{animation-delay:.35s}
+@keyframes hlp{from{box-shadow:0 0 4px #ffd75b;transform:translateY(0)}to{box-shadow:0 0 16px 4px #ffd75b;transform:translateY(-4px)}}
 .pay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .pay div{font-size:10px;text-align:center;border-radius:7px;padding:3px 1px;background:rgba(255,255,255,.06);color:#cbb8f5;line-height:1.2}
 .pay div b{display:block;font-size:12px;color:#fff}
@@ -119,81 +124,99 @@ button{font-family:inherit;cursor:pointer}
 .pick h4{font-size:16px;font-weight:900;margin-bottom:3px}
 .pick p{font-size:13px;line-height:1.4;color:#e6dcff}
 .pick .tag{display:inline-block;margin-top:5px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--ac);color:#2a1046}
-</style></head>
+</style>
+<link rel="stylesheet" href="assets/canyon-outpost/skin.css">
+</head>
 <body>
 <div id="app">
   <div class="top">
-    <div class="pill">💰 <span id="bal">10.000</span></div>
-    <div class="title">POKER TRÊN DƯỚI</div>
-    <button class="iconbtn" id="helpBtn" aria-label="Luật chơi">?</button>
+    <div class="pill"><span class="coin" aria-hidden="true">★</span> <span id="bal">10,000</span></div>
+    <h1 class="title">Lucky Pal Poker</h1>
+    <button class="iconbtn" id="helpBtn" aria-label="How to Play">?</button>
   </div>
 
-  <div class="allyP" id="allyP">
-    <div class="avatar" id="avatar">🐰</div>
-    <div class="allyInfo">
-      <div class="allyName"><span id="allyN">Đồng minh</span><button class="chg" id="chgBtn">Đổi</button></div>
-      <div class="small" id="allyB">Chọn đồng minh để bắt đầu</div>
+  <div class="outpost-art" id="outpostArt" aria-hidden="true">
+    <img class="outpost-character outpost-rabbit" data-position="left" src="assets/canyon-outpost/characters/rabbit-idle.png" alt="" draggable="false">
+    <img class="outpost-character outpost-buffalo" data-position="center" src="assets/canyon-outpost/characters/buffalo-idle.png" alt="" draggable="false">
+    <div class="outpost-character outpost-joker" data-position="right">
+      <img src="assets/canyon-outpost/characters/joker-idle.png" alt="" draggable="false">
+      <img class="outpost-joker-eyes" src="assets/canyon-outpost/characters/joker-eyes-open.png" alt="" draggable="false">
     </div>
-    <div class="curBox"><div id="curWrap"></div><span id="curLbl">Lá đang mở</span></div>
+  </div>
+  <div class="allyP" id="allyP">
+    <img class="avatar" id="avatar" src="assets/canyon-outpost/buffalo.jpg" alt="">
+    <div class="allyInfo">
+      <div class="allyName" id="allyN">No Ally Selected</div>
+      <div class="small" id="allyB">Choose an ally to get started.</div>
+    </div>
   </div>
 
   <div class="board">
-    <div class="bhead"><span id="turn">5 lượt</span><span id="handLbl">—</span></div>
+    <div class="curBox"><span id="curLbl">Face Down</span><div id="curWrap"></div></div>
+    <div class="bhead"><span id="turn">5 turns</span></div>
     <div class="slots" id="slots"></div>
     <div class="formula">
-      <div class="f"><small id="fSumL">Thắng cơ bản</small><span id="fSum">0.00x</span></div>×
-      <div class="f"><small id="fHandL">Tay poker</small><span id="fHand">—</span></div>=
-      <div class="f tot"><small id="fTotL">Thắng</small><span id="fTot">0</span></div>
+      <div class="f tot"><small>Total Winnings</small><span id="fTot">0.00x</span></div>
+      <div class="f" id="payoutBox" hidden><small>Payout</small><span id="payout">0</span></div>
     </div>
   </div>
 
-  <div class="pay" id="pay"></div>
-
   <div class="opts" id="opts">
-    <button class="opt wide lo" data-o="lo">DƯỚI<span class="m"></span></button>
-    <button class="opt wide hi" data-o="hi">TRÊN<span class="m"></span></button>
-    <button class="opt su r" data-o="s0">♥<span class="m"></span></button>
-    <button class="opt su r" data-o="s1">♦<span class="m"></span></button>
-    <button class="opt su" data-o="s2">♠<span class="m"></span></button>
-    <button class="opt su" data-o="s3">♣<span class="m"></span></button>
-    <button class="opt wide cr" data-o="red">ĐỎ ♥♦<span class="m"></span></button>
-    <button class="opt wide cb" data-o="black">ĐEN ♠♣<span class="m"></span></button>
+    <button class="opt wide lo" data-o="lo"><span><span aria-hidden="true">↓</span> LOWER</span><span class="m"></span></button>
+    <button class="opt wide hi" data-o="hi"><span><span aria-hidden="true">↑</span> HIGHER</span><span class="m"></span></button>
+    <button class="opt su r" data-o="s0"><span aria-hidden="true">♥</span><span class="sr-only">Hearts</span><span class="m"></span></button>
+    <button class="opt su r" data-o="s1"><span aria-hidden="true">♦</span><span class="sr-only">Diamonds</span><span class="m"></span></button>
+    <button class="opt su" data-o="s2"><span aria-hidden="true">♠</span><span class="sr-only">Spades</span><span class="m"></span></button>
+    <button class="opt su" data-o="s3"><span aria-hidden="true">♣</span><span class="sr-only">Clubs</span><span class="m"></span></button>
+    <button class="opt wide cr" data-o="red">RED<span class="m"></span></button>
+    <button class="opt wide cb" data-o="black">BLACK<span class="m"></span></button>
   </div>
 
   <div class="bottom">
-    <div class="betbox"><button id="betDn" aria-label="Giảm cược">−</button><span id="bet">100</span><button id="betUp" aria-label="Tăng cược">+</button></div>
-    <button class="main" id="mainBtn">ĐẶT CƯỢC</button>
+    <div class="betbox"><button id="betDn" aria-label="Decrease bet per turn">−</button><span id="bet">100</span><button id="betUp" aria-label="Increase bet per turn">+</button></div>
+    <button class="main" id="mainBtn">PLACE BET</button>
+    <button class="chg" id="chgBtn" type="button" aria-controls="modal">Switch Ally</button>
   </div>
   <div class="hist" id="hist"></div>
-  <div class="note">Prototype · bảng poker và buff đồng minh CHƯA cân RTP</div>
+  <div class="pay" id="pay"></div>
+  <div class="note">Prototype · RTP balancing for hand multipliers and ally perks is pending.</div>
 </div>
 
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 
 <script>
 {
-const RTP=0.82, MC_SAMPLES=600;
+const RTP=1, MC_SAMPLES=600; /* each guess pays true odds (ties push 1x); the ~97% RTP lives in the poker table */
 const SUITS=['♥','♦','♠','♣'];
 const RN={11:'J',12:'Q',13:'K',14:'A'};
 const rn=r=>RN[r]||String(r);
-const NAMES=['Mậu thầu','Đôi','Thú','Sám cô','Sảnh','Thùng','Cù lũ','Tứ quý','Thùng phá sảnh','Ngũ quý'];
-const T=[1,1,1.2,1.5,2.5,3,6,8,25,60]; /* placeholder, not balanced per ally */
+const NAMES=['High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Five of a Kind'];
+/* poker multipliers per ally, indexed like NAMES (simulated ~97% RTP with random play; Five of a Kind only exists with Jokers) */
+const TABLES=[
+ [0.3,0.5,1.5,3,5,5,15,60,200,0],   /* Cowboy Rabbit */
+ [0.5,0.9,2,4,8,1.5,30,150,500,0],  /* Buffalo Knight */
+ [0.4,0.9,1.2,1.6,3,5,8,20,80,300]];/* Joker */
+const T=TABLES[0].slice();
+const setPokerTable=()=>T.splice(0,10,...TABLES[S.ally<0?0:S.ally]);
 const ALLIES=[
- {n:'Thỏ cao bồi',ic:'🐰',col:'#ffb347',slots:6,short:'Cược <b>6 lá</b>, tính tay poker bằng <b>5 lá tốt nhất</b>',
-  long:'Mỗi ván được đoán <b>6 lượt</b> (mỗi lượt cược 1/6). Cuối ván tự chọn <b>5 lá tốt nhất trong 6</b> để tính tay poker.',tag:'Dễ ra bộ'},
- {n:'Trâu hiệp sĩ',ic:'🐃',col:'#5bb4ff',slots:5,short:'<b>4 lá cùng chất</b> đã tính là <b>Thùng</b>',
-  long:'Chỉ cần <b>4 trong 5 lá cùng chất</b> là tính <b>Thùng</b>. Hợp với lối đoán cửa chất.',tag:'Săn Thùng'},
- {n:'Hề joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Thêm <b>2 Joker</b>: wild và <b>luôn thắng</b> lượt đó',
-  long:'Bộ 52 lá có thêm <b>2 lá Joker</b>. Lật trúng Joker thì lượt đó <b>luôn thắng</b> theo hệ số cửa bạn chọn, và Joker là <b>lá wild</b> trong tay poker.',tag:'Biến động cao'}];
+ {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'Play <b>6 turns</b> and score your <b>best 5 cards</b>.',
+  long:'You get <b>6 guesses</b> per round. The game scores your <b>best 5 out of 6 cards</b>.',tag:'Best of Six'},
+ {n:'Buffalo Knight',ic:'🐃',col:'#5bb4ff',slots:5,short:'<b>4 cards of the same suit</b> count as a <b>flush</b>.',
+  long:'You only need <b>4 out of 5 cards of the same suit</b> to make a <b>flush</b>. A good pick if you like guessing suits.',tag:'Flush Hunter'},
+ {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Adds <b>2 wild Jokers</b> that <b>always win</b> the turn.',
+  long:'Adds <b>2 Jokers</b> to the 52-card deck. Drawing a Joker <b>always wins the turn</b> at your guess multiplier. Jokers are also <b>wild</b> in your poker hand.',tag:'High Variance'}];
 const BETS=[10,20,50,100,200,500,1000];
+const PORTRAITS=['rabbit','buffalo','joker'].map(name=>`assets/canyon-outpost/${name}.jpg`);
 const $=id=>document.getElementById(id);
-const fmt=n=>(Math.round(n*100)/100).toLocaleString('vi-VN');
+const outpostCharacters=$('outpostArt').querySelectorAll('.outpost-character');
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
 const fx=n=>n.toFixed(2)+'x';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],ev:1,hist:[],result:null};
+const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],ev:1,hist:[],result:null,hl:false,settled:false};
 const A=()=>ALLIES[S.ally]||ALLIES[0];
 const nSlots=()=>A().slots;
+const roundLocked=()=>S.playing||S.busy;
 
 let AC=null;
 function tone(f,d=.12,type='sine',v=.08){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
@@ -201,15 +224,19 @@ const jingle=fs=>fs.forEach((f,i)=>setTimeout(()=>tone(f,.15,'triangle'),i*90));
 
 function build(){const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});if(S.ally===2)d.push({m:true},{m:true});
  for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}return d}
-function drawReal(){const i=S.deck.findIndex(c=>!c.m);return i<0?null:S.deck.splice(i,1)[0]}
+function drawReal(){const i=S.deck.findIndex(c=>!c.m);if(i<0)return null;const c=S.deck.splice(i,1)[0];
+ /* reshuffle: removing the first non-Joker would otherwise leave Jokers bunched at the top */
+ for(let k=S.deck.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[S.deck[k],S.deck[j]]=[S.deck[j],S.deck[k]]}return c}
 
 /* odds: Joker always wins the door you picked; no door pays under 1x */
 function wins(o,c){if(c.m)return true;const cur=S.cur;
  if(o==='hi')return c.r>cur.r; if(o==='lo')return c.r<cur.r;
  if(o==='red')return c.s<2; if(o==='black')return c.s>=2; return c.s===+o[1]}
-function multOf(o){const p=S.deck,k=p.filter(c=>wins(o,c)).length;if(!k)return 0;
+/* Hi/Lo tie (same rank) = push, pays x1 */
+const isTie=(o,c)=>!c.m&&(o==='hi'||o==='lo')&&c.r===S.cur.r;
+function multOf(o){const p=S.deck,k=p.filter(c=>wins(o,c)).length,t=p.filter(c=>isTie(o,c)).length;if(!k)return 0;
  if(k===p.filter(c=>c.m).length)return 0; /* only Jokers left as outs: door closed */
- return Math.max(1,RTP*p.length/k)}
+ return Number(Math.max(1,(RTP*p.length-t)/k).toFixed(2))}
 
 /* poker scoring, Joker = wild */
 const B5=15**5;
@@ -252,47 +279,50 @@ function cardHTML(c,sm,cls=''){
  if(!c)return`<div class="card empty ${sm?'sm':''} ${cls}"></div>`;
  if(c.m)return`<div class="card joker ${sm?'sm':''} ${cls}"><div class="cr">JOKER</div><div class="cs">🤡</div></div>`;
  return`<div class="card ${c.s<2?'red':''} ${sm?'sm':''} ${cls}"><div class="cr">${rn(c.r)}<br>${SUITS[c.s]}</div><div class="cs">${SUITS[c.s]}</div></div>`}
-const sum=()=>S.slots.reduce((a,s)=>a+s.v,0);
-const base=()=>sum()/nSlots(); /* each guess stakes 1/n of the bet */
+const sum=()=>S.slots.reduce((total,slot)=>total+Math.round(slot.v*100),0)/100;
 
 function render(flipCur,flipSlot){
  $('bal').textContent=fmt(S.bal);
  $('bet').textContent=fmt(BETS[S.betI]);
  const al=A(),R=S.result,n=nSlots();
  $('allyP').style.setProperty('--ac',al.col);
- $('avatar').textContent=S.ally<0?'❔':al.ic;
- $('allyN').textContent=S.ally<0?'Chưa có đồng minh':al.n;
- $('allyB').innerHTML=S.ally<0?'Chọn đồng minh để bắt đầu':al.short;
- $('chgBtn').style.display=S.playing?'none':'';
+ const portrait=PORTRAITS[S.ally]||PORTRAITS[1];
+ if($('avatar').getAttribute('src')!==portrait)$('avatar').src=portrait;
+ $('avatar').classList.toggle('is-unselected',S.ally<0);
+ const center=S.ally<0?1:S.ally;
+ const positions=['left','center','right'];
+ [positions[1],positions[center]]=[positions[center],positions[1]];
+ outpostCharacters.forEach((character,i)=>{
+  character.dataset.position=positions[i];
+  character.classList.toggle('is-active',i===S.ally);
+ });
+ $('allyN').textContent=S.ally<0?'No Ally Selected':al.n;
+ $('allyB').innerHTML=S.ally<0?'Choose an ally to get started.':al.short;
+ $('chgBtn').disabled=roundLocked();
  $('curWrap').innerHTML=S.cur?cardHTML(S.cur,false,flipCur?'flip':''):'<div class="card back"></div>';
- $('curLbl').textContent=S.playing?'Lá đang mở':'—';
- $('turn').textContent=S.playing?`Lượt ${S.slots.length+1}/${n} · cược 1/${n}`:`${n} lượt · mỗi lượt cược 1/${n}`;
+ $('curLbl').textContent=S.cur?'Current Card':'Face Down';
+ $('turn').textContent=S.playing?`Turn ${Math.min(S.slots.length+1,n)}/${n}`:`${n} turns`;
  $('slots').style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
  const used=R&&!R.early?R.used:null;
  let h='';for(let i=0;i<n;i++){const s=S.slots[i];
-  const dim=used&&s&&!used.includes(s.card)?'dim':'';
+  const dim=used&&s&&!used.includes(s.card)?'dim':(S.hl&&used&&s?'hl':'');
   const card=s?cardHTML(s.card,true,(i===flipSlot?'flip ':'')+dim):cardHTML(null,true,S.playing&&i===S.slots.length?'next':'');
-  const lab=!s?`<div class="sm-mult">L${i+1}</div>`:s.card.m?`<div class="sm-mult jk">🤡${fx(s.v)}</div>`:s.v?`<div class="sm-mult w">${fx(s.v)}</div>`:`<div class="sm-mult l">0x</div>`;
+  const lab=!s?`<div class="sm-mult">T${i+1}</div>`:s.card.m?`<div class="sm-mult jk">🤡${fx(s.v)}</div>`:s.tie?`<div class="sm-mult w">=${fx(s.v)}</div>`:s.v?`<div class="sm-mult w">${fx(s.v)}</div>`:`<div class="sm-mult l">0x</div>`;
   h+=`<div class="slot">${card}${lab}</div>`}
  $('slots').innerHTML=h;
- const mine=S.slots.map(s=>s.card);
- const pc=R&&!R.early?R.c:(mine.length?(mine.length===n?handCat(mine).c:partialCat(mine)):-1);
- $('handLbl').innerHTML=pc<0?'Tay poker: —':`Tay poker: <b>${T[pc]>1?NAMES[pc]+' x'+T[pc]:'chưa có bộ'}</b>`;
- const live=S.playing&&sum()>0;
- $('fSumL').textContent=`Thắng cơ bản (÷${n})`;
- $('fSum').textContent=fx(base());
- $('fHandL').textContent=R?(R.early?'Poker kỳ vọng':'Tay poker'):(live?'Poker kỳ vọng':'Tay poker');
- $('fHand').textContent=R?(R.early?'x'+R.ev.toFixed(3):(T[R.c]>1?`${NAMES[R.c]} x${T[R.c]}`:'không bonus x1')):(live?'x'+S.ev.toFixed(3):'—');
- $('fTotL').textContent=R?'Thắng':(live?'Nhận ngay':'Thắng');
- $('fTot').textContent=R?fmt(R.win):(live?fmt(S.bet*base()*S.ev):'0');
- $('pay').innerHTML=T.map((x,i)=>x>1&&(i<9||S.ally===2)?`<div class="${R&&!R.early&&R.c===i?'hit':''}"><b>x${x}</b>${NAMES[i]}${i===5&&S.ally===1?'<br>(4 lá)':''}</div>`:'').join('');
+ const turnTotal=sum();
+ const live=S.playing&&turnTotal>0;
+ $('fTot').textContent=fx(turnTotal);
+ $('payoutBox').hidden=!R;
+ if(R)$('payout').textContent=fmt(S.settled?R.win:S.bet*turnTotal);
+ $('pay').innerHTML=T.map((x,i)=>x>1&&(i<9||S.ally===2)?`<div class="${R&&!R.early&&R.c===i?'hit':''}"><b>x${x}</b>${NAMES[i]}${i===5&&S.ally===1?'<br>(4 cards)':''}</div>`:'').join('');
  document.querySelectorAll('.opt').forEach(btn=>{const o=btn.dataset.o,m=S.playing?multOf(o):0;
   btn.querySelector('.m').textContent=S.playing?(m?'x'+m.toFixed(2):'—'):'';
   btn.disabled=!S.playing||S.busy||!m});
  $('betDn').disabled=$('betUp').disabled=S.playing;
  const mb=$('mainBtn');
- if(S.playing){mb.innerHTML=`NHẬN<br><span style="font-size:14px">${fmt(S.bet*base()*S.ev)}</span>`;mb.disabled=S.busy||!live}
- else{mb.textContent=S.ally<0?'CHỌN ĐỒNG MINH':'ĐẶT CƯỢC '+fmt(BETS[S.betI]);mb.disabled=false}
+ if(S.playing){mb.innerHTML=`CASH OUT<br><span style="font-size:14px">${fmt(S.bet*turnTotal*S.ev)}</span>`;mb.disabled=S.busy||!live}
+ else{mb.textContent=S.ally<0?'CHOOSE ALLY':'PLACE BET '+fmt(BETS[S.betI]);mb.disabled=S.busy}
  $('hist').innerHTML=S.hist.map(h=>`<span class="chip ${h.c}">${h.t}</span>`).join('');
 }
 function pop(html,cls,ms=1200){const d=document.createElement('div');d.className='pop '+cls;d.innerHTML=html;d.style.animationDuration=ms+'ms';$('app').appendChild(d);setTimeout(()=>d.remove(),ms)}
@@ -301,76 +331,110 @@ function flash(col){const d=document.createElement('div');d.className='flash';d.
 function toast(t){pop(t,'pop-dim',1100)}
 function fxText(t){const el=document.createElement('div');el.className='dmg';el.textContent=t;el.style.left=(30+Math.random()*25)+'%';el.style.top='18%';$('allyP').appendChild(el);setTimeout(()=>el.remove(),1100)}
 function bumpAlly(){const a=$('avatar');a.classList.remove('bump');void a.offsetWidth;a.classList.add('bump')}
+/* history: total win / total bet (in per-turn bet units) = return multiple, e.g. 10.5/5 = 2.10x */
+const histText=(total,n)=>fx(total/n);
 function pushHist(t,c){S.hist.unshift({t,c});S.hist.length=Math.min(S.hist.length,40)}
 function openModal(html){$('mbox').innerHTML=html;$('modal').classList.add('on')}
 function closeModal(){$('modal').classList.remove('on')}
 
 function showPicker(){
- openModal(`<h2>Chọn đồng minh</h2><p style="text-align:center">Đồng minh đi cùng bạn suốt các ván, đổi được giữa các ván.</p>
-  <div class="picks">${ALLIES.map((a,i)=>`<button class="pick" data-a="${i}" style="--ac:${a.col}"><div class="avatar" style="--ac:${a.col}">${a.ic}</div><div><h4>${a.n}</h4><p>${a.long}</p><span class="tag">${a.tag}</span></div></button>`).join('')}</div>`);
- $('mbox').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{S.ally=+b.dataset.a;S.result=null;S.slots=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()})}
+ if(roundLocked())return;
+ openModal(`<h2>Choose an Ally</h2><p style="text-align:center">Your ally stays with you across rounds. You can switch between rounds.</p>
+  <div class="picks">${ALLIES.map((a,i)=>`<button class="pick" data-a="${i}" aria-current="${S.ally===i}" style="--ac:${a.col}"><img class="avatar" src="${PORTRAITS[i]}" alt=""><div><h4>${a.n}</h4><p>${a.long}</p><span class="tag">${a.tag}</span></div></button>`).join('')}</div>`);
+ $('mbox').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{
+  if(roundLocked())return;
+  S.ally=+b.dataset.a;setPokerTable();S.result=null;S.slots=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()
+ })}
 
 function newRound(){
+ if(roundLocked())return;
  if(S.ally<0){showPicker();return}
- const bet=BETS[S.betI];if(S.bal<bet){toast('Không đủ số dư');return}
- S.bal-=bet;S.bet=bet;S.deck=build();S.cur=drawReal();
- S.slots=[];S.result=null;S.ev=1;S.playing=true;S.busy=false;
+ const bet=BETS[S.betI],roundStake=bet*nSlots();
+ if(S.bal<roundStake){toast('Insufficient balance');return}
+ S.bal-=roundStake;S.bet=bet;S.deck=build();S.cur=drawReal();
+ S.slots=[];S.result=null;S.ev=1;S.playing=true;S.busy=false;S.hl=false;S.settled=false;
  tone(440,.1);render(true)}
 
 async function guess(o){
  if(!S.playing||S.busy)return;
  const m=multOf(o);if(!m)return;
  S.busy=true;
- const card=S.deck.shift(),v=wins(o,card)?m:0;
- S.slots.push({card,v,o});if(!card.m)S.cur=card;
+ const card=S.deck.shift(),tie=isTie(o,card),v=tie?1:(wins(o,card)?m:0);
+ S.slots.push({card,v,o,tie});if(!card.m)S.cur=card;
  render(!card.m,S.slots.length-1);await sleep(350);
- if(card.m){jingle([784,988,1175]);bumpAlly();await popWait(`<div class="big">🤡 JOKER!</div>Luôn thắng x${m.toFixed(2)} · lá wild`,'pop-joker',1100)}
+ if(card.m){jingle([784,988,1175]);bumpAlly();await popWait(`<div class="big">🤡 JOKER!</div>Guaranteed win x${m.toFixed(2)} · wild card`,'pop-joker',1100)}
+ else if(tie){tone(440,.12,'triangle');fxText('Push +'+fx(1))}
  else if(v){tone(660,.1,'triangle');fxText('+'+fx(v))}
  else{tone(160,.25,'sawtooth');flash('#ff2040')}
  if(S.slots.length===nSlots()){await finish();return}
  await sleep(30);mcEval();S.busy=false;render()}
 
-async function finish(){
- const cards=S.slots.map(s=>s.card),hc=handCat(cards),c=hc.c,x=T[c],total=base()*x,win=S.bet*total;
- S.result={c,used:hc.used,win,total};S.bal+=win;S.playing=false;S.busy=true;
- pushHist(fx(total),total>=1?(total>=5?'big':''):'lose');
- render();
- if(x>1){bumpAlly();if(c>=4){jingle([523,659,784,1047]);flash(A().col)}else tone(520,.2,'triangle');
-  const why=S.ally===1&&c===5&&catOf(scoreW(hc.used))<5?' (buff Trâu: 4 lá cùng chất)':(S.ally===0?' (5 lá tốt nhất trong 6)':'');
-  await popWait(`<div class="big">${NAMES[c].toUpperCase()}</div>Bonus poker x${x}${why}`,c>=4?'pop-gold':'pop-dim',1400)}
- else await sleep(350);
- S.busy=false;
- openModal(`<h2>${total>=1?'💰 THẮNG!':'Kết quả ván'}</h2>
-  <p class="calc">${fx(base())} × ${x>1?NAMES[c]+' x'+x:'không bonus x1'} = ${fx(total)}</p>
-  <div class="amt">${fmt(win)}</div>
-  <p style="text-align:center">${A().ic} ${A().n} · Cược ${fmt(S.bet)} · ${S.slots.map(s=>s.card.m?'🤡'+fx(s.v):s.v?fx(s.v):'0x').join(' · ')}</p>
-  <button class="btn" id="mClose">Chơi tiếp</button>`);
- $('mClose').onclick=()=>{closeModal();render()}}
+function floatHand(html){const r=$('slots').getBoundingClientRect();const el=document.createElement('div');el.className='handfx';el.innerHTML=html;
+ el.style.left=(r.left+r.width/2)+'px';el.style.top=(r.top+r.height/2)+'px';document.body.appendChild(el);
+ el.animate([{transform:'translate(-50%,-20%) scale(.4)',opacity:0},{transform:'translate(-50%,-60%) scale(1.15)',opacity:1,offset:.25},{transform:'translate(-50%,-75%) scale(1)',opacity:1}],{duration:1000,fill:'forwards',easing:'ease-out'});
+ return el}
+/* multiplier particles burst out of `from` and fly into `to` */
+async function flyMult(from,to,label,n=9){
+ const fr=from.getBoundingClientRect(),tr=to.getBoundingClientRect();
+ const fx0=fr.left+fr.width/2,fy0=fr.top+fr.height/2,dx=tr.left+tr.width/2-fx0,dy=tr.top+tr.height/2-fy0;
+ from.animate([{opacity:1},{opacity:0}],{duration:450,delay:150,fill:'forwards'});
+ const jobs=[];
+ for(let i=0;i<n;i++){const p=document.createElement('div');p.className='mp';p.textContent=label;document.body.appendChild(p);
+  const ang=Math.random()*Math.PI*2,rad=24+Math.random()*34,ox=Math.cos(ang)*rad,oy=Math.sin(ang)*rad;
+  const a=p.animate([
+   {transform:`translate(${fx0}px,${fy0}px) translate(-50%,-50%) scale(.5)`,opacity:0},
+   {transform:`translate(${fx0+ox}px,${fy0+oy}px) translate(-50%,-50%) scale(1.1)`,opacity:1,offset:.3},
+   {transform:`translate(${fx0+dx}px,${fy0+dy}px) translate(-50%,-50%) scale(.55)`,opacity:.95}
+  ],{duration:800,delay:i*60,fill:'both',easing:'cubic-bezier(.5,0,.8,.5)'});
+  jobs.push(a.finished.then(()=>{p.remove();tone(700+i*45,.07,'triangle',.05);const b=to;b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}))}
+ await Promise.all(jobs)}
+async function countTo(el,from,to,ms){const t0=performance.now();
+ await new Promise(res=>{const step=now=>{const k=Math.min(1,(now-t0)/ms);el.textContent=fmt(from+(to-from)*(1-Math.pow(1-k,3)));k<1?requestAnimationFrame(step):res()};requestAnimationFrame(step)})}
 
+async function finish(){
+ const cards=S.slots.map(s=>s.card),hc=handCat(cards),c=hc.c,x=T[c],turnTotal=sum(),total=turnTotal*x,win=S.bet*total,n=nSlots();
+ S.result={c,used:hc.used,win};S.playing=false;S.busy=true;S.hl=false;S.settled=false;
+ pushHist(histText(total,n),total>=n?(total>=n*5?'big':''):'lose');
+ render();
+ await sleep(350);
+ /* 1. highlight every card of the hand */
+ S.hl=true;render();tone(523,.15,'triangle');await sleep(750);
+ /* 2. hand name + multiplier floats over the board (no popup) */
+ const why=S.ally===1&&c===5&&catOf(scoreW(hc.used))<5?'Buffalo perk: 4 cards of the same suit':(S.ally===0?'Best 5 out of 6 cards':'');
+ const txt=floatHand(`${NAMES[c]} x${x}${why?`<small>${why}</small>`:''}`);
+ if(c>=4){jingle([523,659,784,1047]);flash(A().col)}else tone(520,.2,'triangle');
+ bumpAlly();await sleep(1050);
+ /* 3. multiplier particles fly into the win box, then the final amount */
+ await flyMult(txt,$('payoutBox'),'x'+x);txt.remove();
+ await countTo($('payout'),S.bet*turnTotal,win,600);
+ S.settled=true;S.bal+=win;
+ if(x>1)jingle([784,988,1175]);
+ S.busy=false;render()}
 function cashOut(){
- if(!S.playing||S.busy||sum()<=0)return;
- const ev=S.ev,total=base()*ev,win=S.bet*total;
- S.result={early:true,ev,win,total};S.bal+=win;S.playing=false;
- pushHist('💰'+fx(total),total>=1?'':'lose');jingle([523,784]);render();
- openModal(`<h2>💰 NHẬN SỚM</h2>
-  <p class="calc">${fx(base())} × poker kỳ vọng x${ev.toFixed(3)} = ${fx(total)}</p>
+ const turnTotal=sum();
+ if(!S.playing||S.busy||turnTotal<=0)return;
+ const ev=S.ev,total=turnTotal*ev,win=S.bet*total;
+ S.result={early:true,win};S.settled=true;S.bal+=win;S.playing=false;
+ pushHist('💰 '+histText(total,nSlots()),total>=nSlots()?'':'lose');jingle([523,784]);render();
+ openModal(`<h2>💰 EARLY CASH OUT</h2>
+  <p class="calc">${fx(turnTotal)} × expected hand multiplier ${ev.toFixed(3)}x = ${fx(total)}</p>
   <div class="amt">${fmt(win)}</div>
-  <p style="text-align:center">Nhận sau ${S.slots.length}/${nSlots()} lượt</p>
-  <button class="btn" id="mClose">Chơi tiếp</button>`);
+  <p style="text-align:center">Cashed out after ${S.slots.length}/${nSlots()} turns.</p>
+  <button class="btn" id="mClose">Keep Playing</button>`);
  $('mClose').onclick=()=>{closeModal();render()}}
 
 $('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)guess(b.dataset.o)});
 $('mainBtn').onclick=()=>{if(!S.playing)newRound();else cashOut()};
-$('chgBtn').onclick=()=>{if(!S.playing)showPicker()};
+$('chgBtn').onclick=showPicker;
 $('betDn').onclick=()=>{if(S.betI>0){S.betI--;render()}};
 $('betUp').onclick=()=>{if(S.betI<BETS.length-1){S.betI++;render()}};
 $('helpBtn').onclick=()=>{
- openModal(`<h2>Luật chơi</h2>
- <h3>Đồng minh</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>: ${a.long}</li>`).join('')}</ul>
- <h3>Lượt đoán</h3><ul><li>Bộ 52 lá (thêm 2 Joker nếu đi cùng Hề joker), xáo mới mỗi lần cược, mở sẵn 1 lá.</li><li>Đoán lá kế: Trên/Dưới (bằng là thua), 1 chất, hoặc Đỏ/Đen. Hệ số thấp nhất x1.</li><li>Đúng hay sai đều chơi đủ số lượt. Lá ra nằm lại trên bàn thành tay poker.</li></ul>
- <h3>Cách tính thưởng</h3><p><b>Thắng = cược × (tổng hệ số các lượt ÷ số lượt) × hệ số tay poker.</b> Tay poker không có trong bảng thì x1.</p>
- <h3>Nhận sớm</h3><p>Bấm NHẬN bất cứ lúc nào: nhận cược × thắng cơ bản hiện tại × hệ số poker kỳ vọng.</p>
- <button class="btn" id="mClose">Đã hiểu</button>`);
+ openModal(`<h2>How to Play</h2>
+ <h3>Allies</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>. ${a.long}</li>`).join('')}</ul>
+ <h3>Guess the Next Card</h3><ul><li>Each bet starts with a freshly shuffled 52-card deck and one face-up card. Choosing Joker adds two Jokers to the deck.</li><li>Guess whether the next card is higher or lower, pick a suit, or choose red or black. A tie (same rank) on higher or lower is a push and pays 1x. Winning multipliers start at 1x.</li><li>Every guess uses one turn, win or lose. The cards you draw form your poker hand.</li></ul>
+ <h3>Payouts</h3><p>The selected bet applies to each turn. Total Winnings adds the multipliers shown on your cards. <b>Payout = bet per turn × Total Winnings × poker hand multiplier.</b> Low hands (High Card, Pair) pay below 1x, and each ally has its own payout table. History shows total win ÷ total bet.</p>
+ <h3>Cash Out Early</h3><p>Once you have a positive multiplier, you can cash out using the expected poker hand multiplier.</p>
+ <button class="btn" id="mClose">Got It</button>`);
  $('mClose').onclick=closeModal};
 
 render();showPicker();
