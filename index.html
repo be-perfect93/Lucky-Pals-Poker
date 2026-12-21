@@ -133,11 +133,20 @@ button{font-family:inherit;cursor:pointer}
   </div>
 
   <div class="outpost-art" id="outpostArt" aria-hidden="true">
-    <img class="outpost-character outpost-rabbit" data-position="left" src="assets/canyon-outpost/characters/rabbit-idle.webp" alt="" draggable="false">
-    <img class="outpost-character outpost-buffalo" data-position="center" src="assets/canyon-outpost/characters/buffalo-idle.webp" alt="" draggable="false">
+    <div class="outpost-character outpost-rabbit" data-position="left">
+      <img class="outpost-idle-frame" src="assets/canyon-outpost/characters/rabbit-idle.webp" alt="" draggable="false">
+      <img class="outpost-reaction-frame outpost-win-frame" src="assets/canyon-outpost/characters/rabbit-win.webp" alt="" draggable="false">
+      <img class="outpost-reaction-frame outpost-lose-frame" src="assets/canyon-outpost/characters/rabbit-lose.webp" alt="" draggable="false">
+    </div>
+    <div class="outpost-character outpost-buffalo" data-position="center">
+      <img class="outpost-idle-frame" src="assets/canyon-outpost/characters/buffalo-idle.webp" alt="" draggable="false">
+      <img class="outpost-reaction-frame outpost-win-frame" src="assets/canyon-outpost/characters/buffalo-win.webp" alt="" draggable="false">
+      <img class="outpost-reaction-frame outpost-lose-frame" src="assets/canyon-outpost/characters/buffalo-lose.webp" alt="" draggable="false">
+    </div>
     <div class="outpost-character outpost-joker" data-position="right">
-      <img src="assets/canyon-outpost/characters/joker-idle.webp" alt="" draggable="false">
+      <img class="outpost-idle-frame" src="assets/canyon-outpost/characters/joker-idle.webp" alt="" draggable="false">
       <img class="outpost-joker-eyes" src="assets/canyon-outpost/characters/joker-eyes-open.png" alt="" draggable="false">
+      <img class="outpost-reaction-frame outpost-lose-frame" src="assets/canyon-outpost/characters/joker-lose.webp" alt="" draggable="false">
     </div>
   </div>
   <div class="allyP" id="allyP">
@@ -150,12 +159,14 @@ button{font-family:inherit;cursor:pointer}
 
   <div class="brass-table">
     <div class="board">
+      <button class="payout-btn" id="payBtn" type="button" aria-expanded="false" aria-controls="payTip">Payout</button>
+      <div class="payout-tip" id="payTip" role="tooltip" hidden></div>
       <div class="table-head">
         <div class="bhead"><span id="turn">5 turns</span></div>
       </div>
       <div class="slots" id="slots"></div>
       <div class="formula">
-        <div class="f tot"><small>Total Winnings</small><span id="fTot">0.00x</span></div>
+        <div class="f tot"><small>Multiplier</small><span id="fTot">1.00x</span></div>
         <div class="f" id="payoutBox" hidden><small>Payout</small><span id="payout">0</span></div>
       </div>
     </div>
@@ -163,6 +174,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="opts" id="opts">
       <div class="rank-options">
         <button class="opt lo" data-o="lo"><span><span aria-hidden="true">↓</span> LOWER</span><span class="m"></span></button>
+        <button class="opt snap" data-o="snap"><span><span aria-hidden="true">=</span> SNAP</span><span class="m"></span></button>
         <button class="opt hi" data-o="hi"><span><span aria-hidden="true">↑</span> HIGHER</span><span class="m"></span></button>
       </div>
       <div class="detail-options">
@@ -187,38 +199,40 @@ button{font-family:inherit;cursor:pointer}
   </div>
   <div class="hist" id="hist"></div>
   <div class="pay" id="pay"></div>
-  <div class="note">Prototype · ladder mode, simulated RTP ≈95–97% across tested strategies.</div>
+  <div class="note">Prototype · compounding multiplier, balancing still being tuned.</div>
 </div>
 
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 
 <script>
 {
-/* LADDER MODE: one bet per round. 2 cards open for free, then every guess must win (a miss loses the round).
-   Payout = bet × product of guess multipliers × poker hand multiplier (all hands >= 1x).
-   Guess multiplier = door RTP × true odds; ties and Jokers are a push (1x, streak continues).
-   Door RTPs and tables simulated (1.6M rounds per ally/strategy) to stay <= ~97% for every tested strategy. */
-const OPEN=2;
-const DOOR_RTP=[{hl:.885,col:.885,suit:.88},{hl:.96,col:.96,suit:.96},{hl:.91,col:.91,suit:.91}];
+/* COMPOUNDING MODE (Hi-Lo style): one bet per round, charged up front. 1 card opens for free, then guess the following cards.
+   Every winning guess MULTIPLIES the running multiplier (S.prod) by that door's multiplier (push = x1, no change).
+   Cash out at any time after a gain: payout = bet × S.prod (no poker bonus). A miss loses the whole bet.
+   Clear every guess -> payout = bet × S.prod × poker hand multiplier (all hands >= 1x).
+   Every door multiplier is >= 1x; ties and Jokers are a push (exactly 1x).
+   RTP is NOT balanced yet: every door is set to 90% of its true card odds and the poker table is a placeholder. */
+const OPEN=1; /* cards dealt face up for free; the first card of the hand */
+const DOOR_RTP=[0,1,2].map(()=>({hl:.9,col:.9,suit:.9,snap:.9})); /* every door pays 90% of its true card odds (then floored at 1x) */
+const MIN_MULT=1; /* near-certain doors stay open and never pay under 1x (a win pays 1x, same as a push) */
 const SUITS=['♥','♦','♠','♣'];
 const RN={11:'J',12:'Q',13:'K',14:'A'};
 const rn=r=>RN[r]||String(r);
 const NAMES=['High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Five of a Kind'];
-/* poker multipliers per ally, indexed like NAMES. Flush stays near 1x on purpose: suit guesses already pay for it,
-   so a big Flush multiplier lets players chase it for >100% RTP. Five of a Kind only exists with Jokers. */
-const TABLES=[
- [1,1,2.5,4,10,1,10,12,15,0],     /* Cowboy Rabbit */
- [1,1,1.2,1.3,12,1,12,20,25,0],   /* Buffalo Knight */
- [1,1,1.3,4,6,1.1,6,8,10,50]];    /* Joker */
+/* poker multipliers per ally, indexed like NAMES. Every hand pays at least 1x and each hand pays strictly more than the
+   one before it (High Card < Pair < Two Pair < Three of a Kind < Straight < Flush < Full House < Four of a Kind <
+   Straight Flush < Five of a Kind). Five of a Kind only exists with Jokers. Placeholder values, RTP not balanced. */
+const PAYTABLE=[1,1.2,2,3,5,8,12,25,100,500]; /* one table shared by all three allies */
+const TABLES=[PAYTABLE,PAYTABLE,PAYTABLE];
 const T=TABLES[0].slice();
 const setPokerTable=()=>T.splice(0,10,...TABLES[S.ally<0?0:S.ally]);
 const ALLIES=[
- {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'<b>4 guesses</b>, score your <b>best 5 of 6 cards</b>.',
-  long:'You make <b>4 guesses</b> instead of 3. The game scores your <b>best 5 out of 6 cards</b>.',tag:'Best of Six'},
+ {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'<b>5 guesses</b>, score your <b>best 5 of 6 cards</b>.',
+  long:'You make <b>5 guesses</b> instead of 4. The game scores your <b>best 5 out of 6 cards</b>.',tag:'Best of Six'},
  {n:'Buffalo Knight',ic:'🐃',col:'#5bb4ff',slots:5,short:'<b>4 cards of the same suit</b> count as a <b>flush</b>.',
   long:'You only need <b>4 out of 5 cards of the same suit</b> to make a <b>flush</b>. A good pick if you like guessing suits.',tag:'Flush Hunter'},
- {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Adds <b>2 wild Jokers</b> that <b>never break</b> your streak.',
-  long:'Adds <b>2 Jokers</b> to the deck. Drawing a Joker is a <b>push</b>: it pays 1x and keeps your streak alive. Jokers are also <b>wild</b> in your poker hand.',tag:'Wild Cards'}];
+ {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Adds <b>2 wild Jokers</b> that <b>never lose</b> a guess.',
+  long:'Adds <b>2 Jokers</b> to the deck. Drawing a Joker is a <b>push</b>: it pays 1x and the round continues. Jokers are also <b>wild</b> in your poker hand.',tag:'Wild Cards'}];
 const BETS=[10,20,50,100,200,500,1000];
 const PORTRAITS=['rabbit','buffalo','joker'].map(name=>`assets/canyon-outpost/${name}.jpg`);
 const $=id=>document.getElementById(id);
@@ -227,7 +241,7 @@ const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
 const fx=n=>n.toFixed(2)+'x';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],prod:1,hist:[],result:null,hl:false,settled:false};
+const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],stake:0,prod:1,hist:[],result:null,hl:false,settled:false};
 const A=()=>ALLIES[S.ally]||ALLIES[0];
 const nSlots=()=>A().slots;
 const nGuesses=()=>nSlots()-OPEN;
@@ -247,13 +261,15 @@ function drawReal(){const i=S.deck.findIndex(c=>!c.m);if(i<0)return null;const c
 /* a real card winning the door (Jokers are handled as a push, never as a win) */
 function wins(o,c){if(c.m)return false;const cur=S.cur;
  if(o==='hi')return c.r>cur.r; if(o==='lo')return c.r<cur.r;
+ if(o==='snap')return c.r===cur.r; /* exact same rank as the card on the table */
  if(o==='red')return c.s<2; if(o==='black')return c.s>=2; return c.s===+o[1]}
-/* push: Hi/Lo tie (same rank) or a Joker. Pays 1x and keeps the streak */
+/* push: Hi/Lo tie (same rank) or a Joker. Pays 1x and the round continues. Snap is the opposite: a tie WINS it */
 const isPush=(o,c)=>c.m||((o==='hi'||o==='lo')&&c.r===S.cur.r);
-const doorType=o=>o==='hi'||o==='lo'?'hl':o==='red'||o==='black'?'col':'suit';
+const doorType=o=>o==='hi'||o==='lo'?'hl':o==='snap'?'snap':o==='red'||o==='black'?'col':'suit';
 /* door RTP × true odds, with pushes priced out: P(win)·m + P(push)·1 = door RTP-ish */
 function multOf(o){const p=S.deck,k=p.filter(c=>wins(o,c)).length,t=p.filter(c=>isPush(o,c)).length;if(!k)return 0;
- return Number((DOOR_RTP[S.ally<0?0:S.ally][doorType(o)]*(p.length-t)/k).toFixed(2))}
+ const m=Number((DOOR_RTP[S.ally<0?0:S.ally][doorType(o)]*(p.length-t)/k).toFixed(2));
+ return Math.max(MIN_MULT,m)}
 
 /* poker scoring, Joker = wild */
 const B5=15**5;
@@ -311,7 +327,7 @@ function render(flipCur,flipSlot){
   const dim=used&&s&&!used.includes(s.card)?'dim':(S.hl&&used&&s?'hl':'');
   const card=s?cardHTML(s.card,true,(i===flipSlot?'flip ':'')+dim):cardHTML(null,true,S.playing&&!S.busy&&i===S.slots.length?'next':'');
   const lab=!s?`<div class="sm-mult${S.playing&&!S.busy&&i===S.slots.length?' next':''}">${i<OPEN?'OPEN':'G'+(i-OPEN+1)}</div>`:s.open?`<div class="sm-mult">OPEN</div>`
-   :s.card.m?`<div class="sm-mult jk">🤡 1x</div>`:s.push?`<div class="sm-mult w">= 1x</div>`:s.v?`<div class="sm-mult w">${fx(s.v)}</div>`:`<div class="sm-mult l">✕</div>`;
+   :s.card.m?`<div class="sm-mult jk">🤡 ${fx(s.cum)}</div>`:s.push?`<div class="sm-mult w">= ${fx(s.cum)}</div>`:s.v?`<div class="sm-mult w">${fx(s.cum)}</div>`:`<div class="sm-mult l">✕</div>`;
   h+=`<div class="slot">${card}${lab}</div>`}
  $('slots').innerHTML=h;
  const live=S.playing&&S.prod>1;
@@ -320,7 +336,7 @@ function render(flipCur,flipSlot){
  if(R)$('payout').textContent=fmt(S.settled?R.win:S.bet*S.prod);
  $('pay').innerHTML=T.map((x,i)=>x>0&&(i<9||S.ally===2)?`<div class="${R&&!R.early&&R.c===i?'hit':''}"><b>x${x}</b>${NAMES[i]}${i===5&&S.ally===1?'<br>(4 cards)':''}</div>`:'').join('');
  document.querySelectorAll('.opt').forEach(btn=>{const o=btn.dataset.o,m=S.playing?multOf(o):0;
-  btn.querySelector('.m').textContent=S.playing?(m?'x'+m.toFixed(2):'—'):'';
+  btn.querySelector('.m').textContent=S.playing?(m?'x'+(Math.round(S.prod*m*100)/100).toFixed(2):'—'):'';
   btn.disabled=!S.playing||S.busy||!m});
  $('betDn').disabled=$('betUp').disabled=S.playing;
  const mb=$('mainBtn');
@@ -334,6 +350,25 @@ function flash(col){const d=document.createElement('div');d.className='flash';d.
 function toast(t){pop(t,'pop-dim',1100)}
 function fxText(t){const el=document.createElement('div');el.className='dmg';el.textContent=t;el.style.left=(30+Math.random()*25)+'%';el.style.top='18%';$('allyP').appendChild(el);setTimeout(()=>el.remove(),1100)}
 function bumpAlly(){const a=$('avatar');a.classList.remove('bump');void a.offsetWidth;a.classList.add('bump')}
+let reactingCharacter, reactionTimer;
+function clearAllyReaction(){
+ clearTimeout(reactionTimer);
+ if(reactingCharacter)delete reactingCharacter.dataset.reaction;
+ reactingCharacter=null;
+}
+function reactAlly(outcome){
+ clearAllyReaction();
+ const character=outpostCharacters[S.ally];
+ if(!character)return;
+ const duration=outcome==='win'?1000:1450;
+ character.style.setProperty('--reaction-duration',duration+'ms');
+ void character.offsetWidth;
+ character.dataset.reaction=outcome;
+ reactingCharacter=character;
+ reactionTimer=setTimeout(clearAllyReaction,duration);
+}
+/* history entry = total win ÷ total bet so far (bet × guesses made) of the finished round, e.g. win 300 after 4 guesses at 100 = 0.75x */
+const histText=(win,bet)=>fx(win/bet);
 function pushHist(t,c){S.hist.unshift({t,c});S.hist.length=Math.min(S.hist.length,40)}
 function openModal(html){$('mbox').innerHTML=html;$('modal').classList.add('on')}
 function closeModal(){$('modal').classList.remove('on')}
@@ -344,16 +379,19 @@ function showPicker(){
   <div class="picks">${ALLIES.map((a,i)=>`<button class="pick" data-a="${i}" aria-current="${S.ally===i}" style="--ac:${a.col}"><img class="avatar" src="${PORTRAITS[i]}" alt=""><div><h4>${a.n}</h4><p>${a.long}</p><span class="tag">${a.tag}</span></div></button>`).join('')}</div>`);
  $('mbox').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{
   if(roundLocked())return;
+  clearAllyReaction();
   S.ally=+b.dataset.a;setPokerTable();S.result=null;S.slots=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()
  })}
 
 function newRound(){
  if(roundLocked())return;
  if(S.ally<0){showPicker();return}
+ /* one bet for the whole round, charged up front */
  const bet=BETS[S.betI];
  if(S.bal<bet){toast('Insufficient balance');return}
- S.bal-=bet;S.bet=bet;S.deck=build();
- /* the 2 open cards are dealt only after the bet is placed, and they are part of the hand */
+ clearAllyReaction();
+ S.bal-=bet;S.bet=bet;S.stake=bet;S.deck=build();
+ /* the open card is dealt only after the bet is placed, and it is part of the hand */
  S.slots=[];for(let i=0;i<OPEN;i++)S.slots.push({card:drawReal(),open:true});
  S.cur=S.slots[OPEN-1].card;
  S.prod=1;S.result=null;S.playing=true;S.busy=false;S.hl=false;S.settled=false;
@@ -362,24 +400,28 @@ function newRound(){
 async function guess(o){
  if(!S.playing||S.busy)return;
  const m=multOf(o);if(!m)return;
+ clearAllyReaction();
  S.busy=true;
  const card=S.deck.shift(),push=isPush(o,card),won=!push&&wins(o,card),v=push?1:(won?m:0);
- S.slots.push({card,v,o,push});if(!card.m)S.cur=card;
+ /* a win multiplies the running multiplier, a push leaves it alone, a miss is handled by bust() */
  if(won)S.prod=Math.round(S.prod*m*10000)/10000;
+ S.slots.push({card,v,o,push,cum:S.prod});if(!card.m)S.cur=card;
  render(!card.m,S.slots.length-1);await sleep(350);
- if(card.m){jingle([784,988,1175]);bumpAlly();await popWait(`<div class="big">🤡 JOKER!</div>Push 1x · streak kept · wild card`,'pop-joker',1100)}
+ if(card.m){jingle([784,988,1175]);bumpAlly();await popWait(`<div class="big">🤡 JOKER!</div>Push 1x · wild card`,'pop-joker',1100)}
  else if(push){tone(440,.12,'triangle');fxText('Push 1x')}
- else if(won){tone(660,.1,'triangle');fxText('×'+m.toFixed(2))}
+ else if(won){reactAlly('win');tone(660,.1,'triangle');fxText('×'+m.toFixed(2))}
  else{await bust();return}
  if(guessesMade()===nGuesses()){await finish();return}
  S.busy=false;render()}
 
-/* a missed guess loses the whole round */
+/* a missed guess ends the round and the whole bet is lost (cash out before a risky guess to keep your multiplier) */
 async function bust(){
- tone(160,.25,'sawtooth');flash('#ff2040');
- S.result={lost:true,win:0};S.settled=true;S.playing=false;S.prod=0;
- pushHist(fx(0),'lose');render();
- toast('Missed! Round lost');await sleep(600);S.busy=false;render()}
+ const win=0;
+ reactAlly('lose');
+ tone(160,.25,'sawtooth');
+ S.result={lost:true,win};S.settled=true;S.playing=false;
+ pushHist(histText(win,S.stake),'lose');render();
+ toast('Missed! Round lost');await sleep(900);S.busy=false;render()}
 
 function showHandRibbon(name,multiplier,detail){
  const row=$('slots'),cards=[...row.querySelectorAll('.card.hl')];
@@ -421,7 +463,7 @@ async function countTo(el,from,to,ms){const t0=performance.now();
 async function finish(){
  const cards=S.slots.map(s=>s.card),hc=handCat(cards),c=hc.c,x=T[c],total=S.prod*x,win=S.bet*total;
  S.result={c,used:hc.used,win};S.playing=false;S.busy=true;S.hl=false;S.settled=false;
- pushHist(fx(total),total>=1?(total>=5?'big':''):'lose');
+ pushHist(histText(win,S.stake),win>=S.stake?(win>=S.stake*5?'big':''):'lose');
  render();
  await sleep(350);
  /* 1. highlight every card of the hand */
@@ -430,6 +472,8 @@ async function finish(){
  const why=S.ally===1&&c===5&&catOf(scoreW(hc.used))<5?'Buffalo perk: 4 cards of the same suit':(S.ally===0?'Best 5 out of 6 cards':'');
  const {ribbon,resize}=showHandRibbon(NAMES[c],x,why);
  if(c>=4){jingle([523,659,784,1047]);flash(A().col)}else tone(520,.2,'triangle');
+ if(win>S.stake)reactAlly('win');
+ else if(win<S.stake)reactAlly('lose');
  bumpAlly();await sleep(1050);
  /* 3. multiplier particles fly into the win box, then the final amount */
  await flyMult(ribbon,$('payoutBox'),'×'+x);
@@ -439,13 +483,14 @@ async function finish(){
  if(x>1)jingle([784,988,1175]);
  S.busy=false;render()}
 function cashOut(){
- /* cash out keeps the streak multiplier only: no poker hand is paid */
+ /* cash out pays what was won so far: no poker hand is paid */
  if(!S.playing||S.busy||S.prod<=1)return;
  const total=S.prod,win=S.bet*total;
  S.result={early:true,win};S.settled=true;S.bal+=win;S.playing=false;
- pushHist('💰 '+fx(total),total>=1?'':'lose');jingle([523,784]);render();
+ reactAlly('win');
+ pushHist('💰 '+histText(win,S.stake),win>=S.stake?'':'lose');jingle([523,784]);render();
  openModal(`<h2>💰 EARLY CASH OUT</h2>
-  <p class="calc">Streak ${fx(total)} · no poker hand bonus</p>
+  <p class="calc">Multiplier ${fx(total)} · no poker hand bonus</p>
   <div class="amt">${fmt(win)}</div>
   <p style="text-align:center">Cashed out after ${guessesMade()}/${nGuesses()} guesses.</p>
   <button class="btn" id="mClose">Keep Playing</button>`);
@@ -456,12 +501,23 @@ $('mainBtn').onclick=()=>{if(!S.playing)newRound();else cashOut()};
 $('chgBtn').onclick=showPicker;
 $('betDn').onclick=()=>{if(S.betI>0){S.betI--;render()}};
 $('betUp').onclick=()=>{if(S.betI<BETS.length-1){S.betI++;render()}};
+/* published poker hand payouts for every ally (built from TABLES so the rules never drift from the game) */
+const pokerTableHTML=()=>`<table class="paytable"><thead><tr><th>Poker hand</th><th>Payout</th></tr></thead><tbody>${NAMES.map((n,i)=>
+ `<tr><td>${n}${i===5?'<small> (Buffalo Knight: 4 same suit)</small>':''}${i===9?'<small> (Joker only)</small>':''}</td><td>×${PAYTABLE[i]}</td></tr>`).join('')}</tbody></table>`;
+/* poker payout tooltip: click toggles (touch), hover opens on desktop, Esc / outside click closes */
+{const btn=$('payBtn'),tip=$('payTip');
+ tip.innerHTML=`<b class="tip-title">Poker hand payouts</b>${pokerTableHTML()}<small class="tip-note">Multiplies your multiplier when every guess wins.</small>`;
+ const set=on=>{tip.hidden=!on;btn.setAttribute('aria-expanded',String(on))};
+ btn.onclick=e=>{e.stopPropagation();set(tip.hidden)};
+ if(matchMedia('(hover:hover)').matches){btn.onmouseenter=()=>set(true);btn.parentElement.onmouseleave=()=>set(false)}
+ document.addEventListener('click',e=>{if(!tip.hidden&&!tip.contains(e.target))set(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)})}
 $('helpBtn').onclick=()=>{
  openModal(`<h2>How to Play</h2>
  <h3>Allies</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>. ${a.long}</li>`).join('')}</ul>
- <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck. After you bet, <b>2 cards open</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, a suit, or red or black. You make 3 guesses (4 with Cowboy Rabbit).</li><li><b>Every guess must win.</b> One miss loses the round. A tie on higher or lower, or a Joker, is a push: it pays 1x and your streak continues.</li><li>The 2 open cards plus your guessed cards form your poker hand.</li></ul>
- <h3>Payouts</h3><p>Winning guesses multiply together. <b>Payout = bet × streak multiplier × poker hand multiplier.</b> Every hand pays at least 1x, and each ally has its own payout table. History shows payout ÷ bet.</p>
- <h3>Cash Out Early</h3><p>After a winning guess you can cash out at your current streak multiplier. Cashing out skips the poker hand bonus.</p>
+ <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck. After you bet, <b>1 card opens</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, SNAP (the exact same rank), a suit, or red or black. You make 4 guesses (5 with Cowboy Rabbit).</li><li>You place <b>one bet</b> for the whole round. Every correct guess <b>multiplies</b> your running multiplier by the door's multiplier, so it keeps climbing.</li><li><b>A miss loses your bet.</b> Cash out any time after your multiplier has grown to keep it.</li><li>A tie on higher or lower, or a Joker, is a push: the multiplier stays as it is and the round continues.</li><li>The open card plus your guessed cards form your poker hand.</li></ul>
+ <h3>Payouts</h3><p>Cash out pays <b>bet × multiplier</b>. Win every guess and the round pays <b>bet × multiplier × poker hand multiplier</b>. Every hand pays at least 1x, and all allies share the same table. History shows payout ÷ bet.</p>${pokerTableHTML()}
+ <h3>Cash Out Early</h3><p>Once your multiplier is above 1x you can cash out at bet × multiplier. Cashing out skips the poker hand bonus.</p>
  <button class="btn" id="mClose">Got It</button>`);
  $('mClose').onclick=closeModal};
 

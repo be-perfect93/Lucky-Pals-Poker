@@ -69,8 +69,6 @@ html, body {
   width: 36%;
   height: 85%;
   display: block;
-  object-fit: contain;
-  object-position: center bottom;
   translate: -50% 0;
   transform-origin: center 97%;
   pointer-events: none;
@@ -78,8 +76,7 @@ html, body {
 .outpost-character:not(.is-active) {
   animation-name: companion-idle;
 }
-img.outpost-character:not(.is-active),
-.outpost-joker:not(.is-active) img {
+.outpost-character:not(.is-active) img {
   filter: grayscale(1) contrast(1.18) brightness(1.06);
 }
 .outpost-character[data-position="left"] { left: 18%; }
@@ -96,20 +93,80 @@ img.outpost-character:not(.is-active),
 .outpost-joker {
   animation: joker-idle 5.2s ease-in-out -2.4s infinite;
 }
-.outpost-joker img {
+.outpost-character > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
 }
-.outpost-joker-eyes {
+.outpost-joker-eyes, .outpost-reaction-frame {
   position: absolute;
   inset: 0;
+}
+.outpost-joker-eyes {
   animation: joker-blink 6.4s steps(1, end) infinite;
 }
+.outpost-reaction-frame { opacity: 0; }
+.outpost-character[data-reaction="lose"] .outpost-idle-frame,
+.outpost-rabbit[data-reaction="win"] .outpost-idle-frame,
+.outpost-buffalo[data-reaction="win"] .outpost-idle-frame { opacity: 0; }
+.outpost-character[data-reaction="lose"] .outpost-lose-frame,
+.outpost-character[data-reaction="win"] .outpost-win-frame { opacity: 1; }
+.outpost-joker[data-reaction="lose"] .outpost-joker-eyes { visibility: hidden; }
 .outpost-buffalo {
   animation: buffalo-idle 4.8s ease-in-out -.7s infinite;
+}
+.outpost-buffalo .outpost-idle-frame, .outpost-buffalo .outpost-win-frame {
+  transition: opacity 90ms ease-out;
+}
+.outpost-buffalo[data-reaction="win"] {
+  animation: buffalo-hat-lift var(--reaction-duration) ease-in-out;
+}
+.outpost-rabbit[data-reaction="win"] {
+  animation: rabbit-fist-pump var(--reaction-duration) ease-in-out;
+}
+.outpost-rabbit[data-reaction="win"] .outpost-idle-frame {
+  animation: rabbit-fists-rest var(--reaction-duration) steps(1, end);
+}
+.outpost-rabbit[data-reaction="win"] .outpost-win-frame {
+  animation: rabbit-fists-up var(--reaction-duration) steps(1, end);
+}
+.outpost-joker[data-reaction="win"] {
+  animation: joker-celebrate var(--reaction-duration) ease-in-out;
+}
+.outpost-character[data-reaction="lose"] {
+  animation: companion-disappointed var(--reaction-duration) ease-out;
+}
+@keyframes buffalo-hat-lift {
+  0%, 100% { transform: none; }
+  24% { transform: translateY(-2%) rotate(-2deg); }
+  50% { transform: translateY(-1%) rotate(-.5deg); }
+  72% { transform: translateY(-1.5%) rotate(-1deg); }
+}
+@keyframes rabbit-fist-pump {
+  0%, 100% { transform: none; }
+  14%, 43% { transform: translateY(-3%); }
+  27%, 64% { transform: translateY(0); }
+}
+@keyframes rabbit-fists-up {
+  0%, 25%, 80%, 100% { opacity: 0; }
+  9%, 38% { opacity: 1; }
+}
+@keyframes rabbit-fists-rest {
+  0%, 25%, 80%, 100% { opacity: 1; }
+  9%, 38% { opacity: 0; }
+}
+@keyframes joker-celebrate {
+  0%, 100% { transform: none; }
+  16%, 53% { transform: translateX(-4%) rotate(-7deg); }
+  34%, 71% { transform: translateX(4%) rotate(7deg); }
+  86% { transform: rotate(-2deg); }
+}
+@keyframes companion-disappointed {
+  0% { transform: none; }
+  24%, 83% { transform: translateY(4%) rotate(-1.4deg) scaleY(.97); }
+  100% { transform: none; }
 }
 @keyframes companion-idle {
   0%, 100% { transform: translateY(0); }
@@ -494,3 +551,53 @@ button { touch-action: manipulation; user-select: none; -webkit-user-select: non
 .board > .table-head { align-self: start; }
 .board > .slots { align-self: center; align-content: center; }
 .board > .formula { align-self: end; }
+
+/* ===== Rules: poker payout table ===== */
+.paytable { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 13px; }
+.paytable th, .paytable td { padding: 4px 6px; text-align: center; border-bottom: 1px solid #b8793b66; }
+.paytable th:first-child, .paytable td:first-child { text-align: left; }
+.paytable th { color: #ffe1a3; font-family: var(--western); }
+.paytable td { color: var(--cream); font-weight: 700; }
+.paytable small { font-weight: 400; opacity: .8; }
+.box p.small { color: #ffecd0; font-size: 11px; margin-top: 2px; }
+
+/* ===== Poker payout button + tooltip ===== */
+.board { position: relative; }
+.payout-btn {
+  position: absolute;
+  z-index: 5;
+  top: 7px;
+  right: 9%;
+  padding: 3px 10px;
+  border: 1px solid var(--brass);
+  border-radius: 999px;
+  background: #3e1b0d;
+  color: var(--cream);
+  font: 900 11px/1.2 var(--western);
+  text-transform: uppercase;
+  box-shadow: inset 0 1px #f5be6b55, 0 2px 0 #1e0c05;
+}
+.payout-btn:active { transform: translateY(1px); }
+.payout-tip {
+  position: absolute;
+  z-index: 20;
+  top: 32px;
+  right: 6%;
+  width: min(270px, 88%);
+  padding: 8px 10px 6px;
+  border: 2px solid var(--brass);
+  border-radius: 12px;
+  background: var(--leather);
+  box-shadow: 0 9px 28px #110604e6;
+  color: var(--cream);
+  text-align: left;
+}
+.payout-tip[hidden] { display: none; }
+.payout-tip .tip-title { display: block; color: #ffe1a3; font: 900 13px/1.2 var(--western); }
+.payout-tip .paytable { margin: 4px 0 2px; font-size: 12px; }
+.payout-tip .paytable th, .payout-tip .paytable td { padding: 2px 5px; }
+.payout-tip .tip-note { display: block; font-size: 10px; color: #ffecd0; opacity: .85; }
+
+/* ===== SNAP button between Lower and Higher ===== */
+.rank-options { grid-template-columns: minmax(0, 1fr) minmax(0, .72fr) minmax(0, 1fr); }
+.rank-options .opt.snap { font-size: clamp(13px, 4vw, 17px); }
