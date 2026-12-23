@@ -601,3 +601,28 @@ button { touch-action: manipulation; user-select: none; -webkit-user-select: non
 /* ===== SNAP button between Lower and Higher ===== */
 .rank-options { grid-template-columns: minmax(0, 1fr) minmax(0, .72fr) minmax(0, 1fr); }
 .rank-options .opt.snap { font-size: clamp(13px, 4vw, 17px); }
+
+/* ===== Hole cards: 2 face-up cards in front of the active ally ===== */
+.hole-cards {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(15px + 4%);
+  translate: -50% 0;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #0009);
+}
+.hole-cards[hidden] { display: none; }
+.hole-cards .card { width: clamp(34px, 10.5vw, 50px); }
+.hole-cards .card:first-child { rotate: -7deg; translate: 0 2px; }
+.hole-cards .card:last-child { rotate: 7deg; translate: 0 2px; }
+.hole-cards .card .cr { font-size: clamp(12px, 3.4vw, 17px); }
+.hole-cards .card .cs { font-size: clamp(18px, 6vw, 30px); }
+/* phone landscape hides the banner, so park the hole cards in the top bar area instead */
+@media (max-height: 520px) {
+  .outpost-art { display: block; aspect-ratio: auto; height: 0; overflow: visible; border: 0; margin: 0; background: none; }
+  .outpost-art .outpost-character { display: none; }
+  .hole-cards { position: fixed; top: 6px; bottom: auto; left: 50%; }
+}

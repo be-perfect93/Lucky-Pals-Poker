@@ -132,7 +132,8 @@ button{font-family:inherit;cursor:pointer}
     <button class="iconbtn" id="helpBtn" aria-label="How to Play">?</button>
   </div>
 
-  <div class="outpost-art" id="outpostArt" aria-hidden="true">
+  <div class="outpost-art" id="outpostArt">
+    <div class="hole-cards" id="hole" role="group" aria-label="Your hole cards"></div>
     <div class="outpost-character outpost-rabbit" data-position="left">
       <img class="outpost-idle-frame" src="assets/canyon-outpost/characters/rabbit-idle.webp" alt="" draggable="false">
       <img class="outpost-reaction-frame outpost-win-frame" src="assets/canyon-outpost/characters/rabbit-win.webp" alt="" draggable="false">
@@ -210,6 +211,8 @@ button{font-family:inherit;cursor:pointer}
    Every winning guess MULTIPLIES the running multiplier (S.prod) by that door's multiplier (push = x1, no change).
    Cash out at any time after a gain: payout = bet × S.prod (no poker bonus). A miss loses the whole bet.
    Clear every guess -> payout = bet × S.prod × poker hand multiplier (all hands >= 1x).
+   HOLE CARDS: every round also deals 2 face-up hole cards to the player (shown in front of the ally). The poker hand is the
+   best 5 of hole cards + open card + guessed cards (7 cards, 8 with Cowboy Rabbit), Texas Hold'em style.
    Every door multiplier is >= 1x; only a Joker is a push (exactly 1x). A same-rank card loses Higher/Lower unless you picked SNAP.
    RTP is NOT balanced yet: every door is set to 90% of its true card odds and the poker table is a placeholder. */
 const OPEN=1; /* cards dealt face up for free; the first card of the hand */
@@ -219,29 +222,30 @@ const SUITS=['♥','♦','♠','♣'];
 const RN={11:'J',12:'Q',13:'K',14:'A'};
 const rn=r=>RN[r]||String(r);
 const NAMES=['High Card','Pair','Two Pair','Three of a Kind','Straight','Flush','Full House','Four of a Kind','Straight Flush','Five of a Kind'];
-/* poker multipliers per ally, indexed like NAMES. Every hand pays at least 1x and each hand pays strictly more than the
-   one before it (High Card < Pair < Two Pair < Three of a Kind < Straight < Flush < Full House < Four of a Kind <
-   Straight Flush < Five of a Kind). Five of a Kind only exists with Jokers. Placeholder values, RTP not balanced. */
-const PAYTABLE=[1,1.2,2,3,5,8,12,25,100,500]; /* one table shared by all three allies */
+/* poker multipliers per ally, indexed like NAMES. Best 5 of 7 cards makes hands far more common, so High Card and Pair
+   pay 1x (no bonus) and the bonus starts at Two Pair. Five of a Kind only exists with Jokers. Placeholder values, RTP not balanced. */
+const PAYTABLE=[1,1,1.2,1.5,2,3,4,15,50,200]; /* one table shared by all three allies */
+const HOLE=2; /* hole cards dealt to the player every round */
 const TABLES=[PAYTABLE,PAYTABLE,PAYTABLE];
 const T=TABLES[0].slice();
 const setPokerTable=()=>T.splice(0,10,...TABLES[S.ally<0?0:S.ally]);
 const ALLIES=[
- {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'<b>5 guesses</b>, score your <b>best 5 of 6 cards</b>.',
-  long:'You make <b>5 guesses</b> instead of 4. The game scores your <b>best 5 out of 6 cards</b>.',tag:'Best of Six'},
+ {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'<b>5 guesses</b>, score your <b>best 5 of 8 cards</b>.',
+  long:'You make <b>5 guesses</b> instead of 4. The game scores your <b>best 5 out of 8 cards</b> (2 hole cards + 6 on the table).',tag:'Extra Draw'},
  {n:'Buffalo Knight',ic:'🐃',col:'#5bb4ff',slots:5,short:'<b>4 cards of the same suit</b> count as a <b>flush</b>.',
-  long:'You only need <b>4 out of 5 cards of the same suit</b> to make a <b>flush</b>. A good pick if you like guessing suits.',tag:'Flush Hunter'},
+  long:'Any <b>4 cards of the same suit</b> in your hand (hole cards included) make a <b>flush</b>. A good pick if you like guessing suits.',tag:'Flush Hunter'},
  {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Adds <b>2 wild Jokers</b> that <b>never lose</b> a guess.',
   long:'Adds <b>2 Jokers</b> to the deck. Drawing a Joker is a <b>push</b>: it pays 1x and the round continues. Jokers are also <b>wild</b> in your poker hand.',tag:'Wild Cards'}];
 const BETS=[10,20,50,100,200,500,1000];
 const PORTRAITS=['rabbit','buffalo','joker'].map(name=>`assets/canyon-outpost/${name}.jpg`);
 const $=id=>document.getElementById(id);
 const outpostCharacters=$('outpostArt').querySelectorAll('.outpost-character');
+outpostCharacters.forEach(c=>c.setAttribute('aria-hidden','true'));
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
 const fx=n=>n.toFixed(2)+'x';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],stake:0,prod:1,hist:[],result:null,hl:false,settled:false};
+const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],hole:[],stake:0,prod:1,hist:[],result:null,hl:false,settled:false};
 const A=()=>ALLIES[S.ally]||ALLIES[0];
 const nSlots=()=>A().slots;
 const nGuesses=()=>nSlots()-OPEN;
@@ -287,14 +291,17 @@ function scoreW(cs){const real=cs.filter(c=>!c.m),w=cs.length-real.length;if(!w)
  else{for(let r=2;r<=14;r++)for(let q=r;q<=14;q++)b=Math.max(b,score5([...real,{r,s:su},{r:q,s:su}]))}
  return b}
 const catOf=v=>Math.floor(v/B5);
-/* category of a full hand under the current ally's rules; returns {c, used} */
+/* category of a full hand under the current ally's rules: best 5 of all cards (hole + table); returns {c, used} */
+function combos5(a){const out=[],n=a.length;
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++)for(let l=k+1;l<n;l++)for(let m=l+1;m<n;m++)out.push([a[i],a[j],a[k],a[l],a[m]]);
+ return out}
 function handCat(cards){
- if(cards.length===6){let best={c:-1,v:-1,used:cards};
-  for(let skip=0;skip<6;skip++){const h=cards.filter((_,i)=>i!==skip),v=scoreW(h);if(v>best.v)best={v,c:catOf(v),used:h}}
-  return best}
- let c=catOf(scoreW(cards));
- if(S.ally===1&&c<5){const sc=[0,0,0,0];cards.forEach(x=>{if(!x.m)sc[x.s]++});const j=cards.filter(x=>x.m).length;if(Math.max(...sc)+j>=4)c=5}
- return {c,used:cards}}
+ let best={c:-1,v:-1,used:cards};
+ for(const h of cards.length>5?combos5(cards):[cards]){const v=scoreW(h);if(v>best.v)best={v,c:catOf(v),used:h}}
+ /* Buffalo perk: 4 cards of one suit (Jokers fill in) anywhere in the hand count as a flush */
+ if(S.ally===1&&best.c<5){const sc=[0,0,0,0];cards.forEach(x=>{if(!x.m)sc[x.s]++});const jk=cards.filter(x=>x.m),s=sc.indexOf(Math.max(...sc));
+  if(sc[s]+jk.length>=4)best={c:5,used:[...cards.filter(x=>!x.m&&x.s===s),...jk].slice(0,5)}}
+ return {c:best.c,used:best.used}}
 
 function cardHTML(c,sm,cls=''){
  if(!c)return`<div class="card empty ${sm?'sm':''} ${cls}"></div>`;
@@ -330,6 +337,9 @@ function render(flipCur,flipSlot){
    :s.card.m?`<div class="sm-mult jk">🤡 ${fx(s.cum)}</div>`:s.push?`<div class="sm-mult w">= ${fx(s.cum)}</div>`:s.v?`<div class="sm-mult w">${fx(s.cum)}</div>`:`<div class="sm-mult l">✕</div>`;
   h+=`<div class="slot">${card}${lab}</div>`}
  $('slots').innerHTML=h;
+ /* hole cards sit in front of the ally; they glow or dim with the rest of the scored hand */
+ $('hole').innerHTML=S.hole.map(c=>cardHTML(c,true,(flipCur&&S.playing?'flip ':'')+(used?(used.includes(c)?(S.hl?'hl':''):'dim'):''))).join('');
+ $('hole').hidden=!S.hole.length;
  const live=S.playing&&S.prod>1;
  $('fTot').textContent=fx(S.prod);
  $('payoutBox').hidden=!R;
@@ -380,7 +390,7 @@ function showPicker(){
  $('mbox').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{
   if(roundLocked())return;
   clearAllyReaction();
-  S.ally=+b.dataset.a;setPokerTable();S.result=null;S.slots=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()
+  S.ally=+b.dataset.a;setPokerTable();S.result=null;S.slots=[];S.hole=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()
  })}
 
 function newRound(){
@@ -394,6 +404,8 @@ function newRound(){
  /* the open card is dealt only after the bet is placed, and it is part of the hand */
  S.slots=[];for(let i=0;i<OPEN;i++)S.slots.push({card:drawOpeningCard(),open:true});
  S.cur=S.slots[OPEN-1].card;
+ /* 2 hole cards for the player, face up in front of the ally; they only count toward the poker hand */
+ S.hole=S.deck.splice(0,HOLE);
  S.prod=1;S.result=null;S.playing=true;S.busy=false;S.hl=false;S.settled=false;
  tone(440,.1);render(true)}
 
@@ -461,7 +473,7 @@ async function countTo(el,from,to,ms){const t0=performance.now();
  await new Promise(res=>{const step=now=>{const k=Math.min(1,(now-t0)/ms);el.textContent=fmt(from+(to-from)*(1-Math.pow(1-k,3)));k<1?requestAnimationFrame(step):res()};requestAnimationFrame(step)})}
 
 async function finish(){
- const cards=S.slots.map(s=>s.card),hc=handCat(cards),c=hc.c,x=T[c],total=S.prod*x,win=S.bet*total;
+ const cards=[...S.hole,...S.slots.map(s=>s.card)],hc=handCat(cards),c=hc.c,x=T[c],total=S.prod*x,win=S.bet*total;
  S.result={c,used:hc.used,win};S.playing=false;S.busy=true;S.hl=false;S.settled=false;
  pushHist(histText(win,S.stake),win>=S.stake?(win>=S.stake*5?'big':''):'lose');
  render();
@@ -469,7 +481,7 @@ async function finish(){
  /* 1. highlight every card of the hand */
  S.hl=true;render();tone(523,.15,'triangle');await sleep(750);
  /* 2. announce the hand directly across its highlighted cards */
- const why=S.ally===1&&c===5&&catOf(scoreW(hc.used))<5?'Buffalo perk: 4 cards of the same suit':(S.ally===0?'Best 5 out of 6 cards':'');
+ const why=S.ally===1&&c===5&&catOf(scoreW(hc.used))<5?'Buffalo perk: 4 cards of the same suit':`Best 5 of your ${cards.length} cards`;
  const {ribbon,resize}=showHandRibbon(NAMES[c],x,why);
  if(c>=4){jingle([523,659,784,1047]);flash(A().col)}else tone(520,.2,'triangle');
  if(win>S.stake)reactAlly('win');
@@ -515,7 +527,7 @@ const pokerTableHTML=()=>`<table class="paytable"><thead><tr><th>Poker hand</th>
 $('helpBtn').onclick=()=>{
  openModal(`<h2>How to Play</h2>
  <h3>Allies</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>. ${a.long}</li>`).join('')}</ul>
- <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck and opens <b>one card ranked 4 through Queen</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, SNAP (the exact same rank), a suit, or red or black. You make 4 guesses (5 with Cowboy Rabbit).</li><li>You place <b>one bet</b> for the whole round. Every correct guess <b>multiplies</b> your running multiplier by the door's multiplier, so it keeps climbing.</li><li><b>A miss loses your bet.</b> Cash out any time after your multiplier has grown to keep it.</li><li>A Joker is a push: the multiplier stays as it is and the round continues. A card of the same rank loses Higher/Lower, so pick SNAP to win on it.</li><li>The open card plus your guessed cards form your poker hand.</li></ul>
+ <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck and opens <b>one card ranked 4 through Queen</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, SNAP (the exact same rank), a suit, or red or black. You make 4 guesses (5 with Cowboy Rabbit).</li><li>You place <b>one bet</b> for the whole round. Every correct guess <b>multiplies</b> your running multiplier by the door's multiplier, so it keeps climbing.</li><li><b>A miss loses your bet.</b> Cash out any time after your multiplier has grown to keep it.</li><li>A Joker is a push: the multiplier stays as it is and the round continues. A card of the same rank loses Higher/Lower, so pick SNAP to win on it.</li><li>Every round also deals you <b>2 hole cards</b>, shown in front of your ally. Your poker hand is the <b>best 5</b> of your hole cards, the open card and your guessed cards.</li></ul>
  <h3>Payouts</h3><p>Cash out pays <b>bet × multiplier</b>. Win every guess and the round pays <b>bet × multiplier × poker hand multiplier</b>. Every hand pays at least 1x, and all allies share the same table. History shows payout ÷ bet.</p>${pokerTableHTML()}
  <h3>Cash Out Early</h3><p>Once your multiplier is above 1x you can cash out at bet × multiplier. Cashing out skips the poker hand bonus.</p>
  <button class="btn" id="mClose">Got It</button>`);
