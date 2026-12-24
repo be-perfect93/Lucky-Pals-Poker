@@ -382,7 +382,7 @@ function render(flipCur,flipSlot){
  let h='';for(let i=0;i<n;i++){const s=S.slots[i];
   const dim=used&&s&&!used.includes(s.card)?'dim':(S.hl&&used&&s?'hl':'');
   const card=s?cardHTML(s.card,true,(i===flipSlot?'flip ':'')+dim):cardHTML(null,true,S.playing&&!S.busy&&i===S.slots.length?'next':'');
-  const lab=!s?`<div class="sm-mult${S.playing&&!S.busy&&i===S.slots.length?' next':''}">${i<OPEN?'OPEN':'G'+(i-OPEN+1)}</div>`:s.open?`<div class="sm-mult">OPEN</div>`
+  const lab=!s?`<div class="sm-mult${S.playing&&!S.busy&&i===S.slots.length?' next':''}">${i<OPEN?'OPEN':'G'+(i-OPEN+1)}</div>`:s.open||i<S.slots.length-1?`<div class="sm-mult">OPEN</div>`
    :s.card.m?`<div class="sm-mult jk">🤡 ${fx(s.cum)}</div>`:s.push?`<div class="sm-mult w">= ${fx(s.cum)}</div>`:s.v?`<div class="sm-mult w">${fx(s.cum)}</div>`:`<div class="sm-mult l">✕</div>`;
   h+=`<div class="slot">${card}${lab}</div>`}
  $('slots').innerHTML=h;
