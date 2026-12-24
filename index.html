@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lucky Pal Poker</title>
-<meta name="claude:search" content="Lucky Pal Poker is a portrait Hi-Lo card game prototype set in a Texas saloon. Choose Cowboy Rabbit, Buffalo Knight, or Joker, then guess the next card's rank, suit, or color over five or six turns. Build a poker hand to multiply your winnings, or cash out early.">
+<meta name="claude:search" content="Lucky Pal Poker is a portrait Hi-Lo card game prototype set in a Texas saloon. Play with the free Cowboy Rabbit, or pay 1.5x your bet for Buffalo Knight or Joker, then guess the next card's rank, suit, or color over four guesses. Build a poker hand to multiply your winnings, or cash out early.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -113,6 +113,21 @@ button{font-family:inherit;cursor:pointer}
 .box h3{font-size:15px;margin:12px 0 4px;text-align:left;color:#ffd76a}
 .box .calc{font-size:16px;font-weight:800;text-align:center;color:#fff}
 .box .btn{margin-top:14px;width:100%;height:48px;border:none;border-radius:12px;font-weight:900;font-size:16px;background:linear-gradient(#ffe066,#ffae00);color:#3a1d00}
+/* Switch Ally dropdown: opens upward above the button with the 3 allies */
+.chgWrap{position:relative;align-self:stretch;display:flex}
+.chgWrap .chg{flex:1}
+.chg .caret{display:inline-block;margin-left:3px;font-size:9px;transition:transform .2s}
+.chg[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.allyMenu{position:absolute;right:0;bottom:calc(100% + 8px);width:min(250px,78vw);z-index:25;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:#2a120a;border:2px solid #c68b42;box-shadow:0 8px 24px #110604cc}
+.allyMenu[hidden]{display:none}
+.allyMenu .mi{--ac:#ffb347;display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;border-radius:10px;border:2px solid transparent;background:#3a1b10;color:#ffecd0;text-align:left}
+.allyMenu .mi:hover,.allyMenu .mi:focus-visible{border-color:var(--ac);outline:none}
+.allyMenu .mi[aria-checked="true"]{border-color:var(--ac);box-shadow:0 0 10px var(--ac)}
+.allyMenu .mi img{width:36px;height:36px;border-radius:8px;object-fit:cover;flex:none}
+.allyMenu .mi b{display:block;font-size:13px;color:#ffe1a3}
+.allyMenu .mi small{font-size:11px;font-weight:800;color:#ffecd0}
+.allyMenu .mi .fee{color:#ffe066}
+.pick .tag.fee{margin-left:4px;background:#ffe066}
 /* ally picker */
 .picks{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .pick{--ac:#ffb347;display:flex;gap:12px;align-items:center;text-align:left;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);border-radius:16px;padding:12px;color:#fff;width:100%}
@@ -121,6 +136,14 @@ button{font-family:inherit;cursor:pointer}
 .pick h4{font-size:16px;font-weight:900;margin-bottom:3px}
 .pick p{font-size:13px;line-height:1.4;color:#e6dcff}
 .pick .tag{display:inline-block;margin-top:5px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--ac);color:#2a1046}
+.tutorial-coach{margin:6px 4%;padding:9px 12px;border:1px solid #ffc968;border-radius:10px;background:#32190f;color:#fff1d2;font-size:13px;line-height:1.35;box-shadow:0 3px 12px #170805a6}
+.tutorial-coach[hidden],.tutorial-coach button[hidden]{display:none}
+.tutorial-coach strong{display:block;color:#ffe1a3;font-size:14px}
+.tutorial-coach p{margin-top:3px}
+.tutorial-coach button{margin-top:8px;padding:6px 12px;border:1px solid #ffe1a3;border-radius:8px;background:#ffd279;color:#351306;font-weight:800;min-height:34px}
+.tutorial-focus{outline:2px solid #ffdf86;outline-offset:2px}
+#app[data-tutorial="table"] .payout-tip,#app[data-tutorial="allies"] .allyMenu{position:relative;inset:auto;width:auto;margin:4px 4% 8px}
+#app[data-tutorial="allies"] .mi .tutorial-perk{display:block;margin-top:2px;font-weight:400}
 </style>
 <link rel="stylesheet" href="assets/canyon-outpost/skin.css">
 </head>
@@ -195,8 +218,15 @@ button{font-family:inherit;cursor:pointer}
     <div class="bottom">
       <div class="betbox"><button id="betDn" aria-label="Decrease bet">−</button><span id="bet">100</span><button id="betUp" aria-label="Increase bet">+</button></div>
       <button class="main" id="mainBtn">PLACE BET</button>
-      <button class="chg" id="chgBtn" type="button" aria-controls="modal">Switch Ally</button>
+      <div class="chgWrap">
+        <button class="chg" id="chgBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="allyMenu">Switch Ally<span class="caret" aria-hidden="true">▲</span></button>
+        <div class="allyMenu" id="allyMenu" role="menu" aria-label="Choose an ally" hidden></div>
+      </div>
     </div>
+  </div>
+  <div class="tutorial-coach" id="tutorialCoach" hidden>
+    <div id="tutorialText" role="status" aria-atomic="true"><strong id="tutorialTitle"></strong><p id="tutorialDetail"></p></div>
+    <button id="tutorialNext" type="button" hidden></button>
   </div>
   <div class="hist" id="hist"></div>
   <div class="pay" id="pay"></div>
@@ -212,7 +242,9 @@ button{font-family:inherit;cursor:pointer}
    Cash out at any time after a gain: payout = bet × S.prod (no poker bonus). A miss loses the whole bet.
    Clear every guess -> payout = bet × S.prod × poker hand multiplier (all hands >= 1x).
    HOLE CARDS: every round also deals 2 face-up hole cards to the player (shown in front of the ally). The poker hand is the
-   best 5 of hole cards + open card + guessed cards (7 cards, 8 with Cowboy Rabbit), Texas Hold'em style.
+   best 5 of hole cards + open card + guessed cards (7 cards), Texas Hold'em style.
+   ALLY FEE: Cowboy Rabbit is the free default (plain rules). Buffalo Knight and Joker are paid allies: while one of them is
+   selected, a round costs bet × 1.5. Payouts (cash out and poker) are still computed on the base bet; the extra 0.5x is the ally fee.
    Every door multiplier is >= 1x; only a Joker is a push (exactly 1x). A same-rank card loses Higher/Lower unless you picked SNAP.
    RTP is NOT balanced yet: every door is set to 90% of its true card odds and the poker table is a placeholder. */
 const OPEN=1; /* cards dealt face up for free; the first card of the hand */
@@ -230,11 +262,11 @@ const TABLES=[PAYTABLE,PAYTABLE,PAYTABLE];
 const T=TABLES[0].slice();
 const setPokerTable=()=>T.splice(0,10,...TABLES[S.ally<0?0:S.ally]);
 const ALLIES=[
- {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:6,short:'<b>5 guesses</b>, score your <b>best 5 of 8 cards</b>.',
-  long:'You make <b>5 guesses</b> instead of 4. The game scores your <b>best 5 out of 8 cards</b> (2 hole cards + 6 on the table).',tag:'Extra Draw'},
- {n:'Buffalo Knight',ic:'🐃',col:'#5bb4ff',slots:5,short:'<b>4 cards of the same suit</b> count as a <b>flush</b>.',
+ {n:'Cowboy Rabbit',ic:'🐰',col:'#ffb347',slots:5,fee:0,short:'Standard play: <b>4 guesses</b>, best 5 of 7 cards.',
+  long:'The default ally, <b>free</b>. Standard rules: <b>4 guesses</b>, and your hand is the <b>best 5 of 7 cards</b>.',tag:'Free'},
+ {n:'Buffalo Knight',ic:'🐃',col:'#5bb4ff',slots:5,fee:.5,short:'<b>4 cards of the same suit</b> count as a <b>flush</b>.',
   long:'Any <b>4 cards of the same suit</b> in your hand (hole cards included) make a <b>flush</b>. A good pick if you like guessing suits.',tag:'Flush Hunter'},
- {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,short:'Adds <b>2 wild Jokers</b> that <b>never lose</b> a guess.',
+ {n:'Joker',ic:'🤡',col:'#ff4f9a',slots:5,fee:.5,short:'Adds <b>2 wild Jokers</b> that <b>never lose</b> a guess.',
   long:'Adds <b>2 Jokers</b> to the deck. Drawing a Joker is a <b>push</b>: it pays 1x and the round continues. Jokers are also <b>wild</b> in your poker hand.',tag:'Wild Cards'}];
 const BETS=[10,20,50,100,200,500,1000];
 const PORTRAITS=['rabbit','buffalo','joker'].map(name=>`assets/canyon-outpost/${name}.jpg`);
@@ -246,11 +278,27 @@ const fx=n=>n.toFixed(2)+'x';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 const S={bal:10000,betI:3,bet:100,ally:-1,playing:false,busy:false,deck:[],cur:null,slots:[],hole:[],stake:0,prod:1,hist:[],result:null,hl:false,settled:false};
+const tutorialKey='lucky-pal-poker-tutorial-v1';
+let tutorialStep='pick';
+try{if(localStorage.getItem(tutorialKey)==='done')tutorialStep=null}catch{}
+const practiceGuesses=[
+ {option:'hi',label:'Higher',card:{r:9,s:3}},
+ {option:'lo',label:'Lower',card:{r:6,s:3}},
+ {option:'s3',label:'Clubs',card:{r:8,s:3}},
+ {option:'hi',label:'Higher',card:{r:11,s:3}}
+];
 const A=()=>ALLIES[S.ally]||ALLIES[0];
 const nSlots=()=>A().slots;
 const nGuesses=()=>nSlots()-OPEN;
 const guessesMade=()=>Math.max(0,S.slots.length-OPEN);
 const roundLocked=()=>S.playing||S.busy;
+/* what one round costs: base bet, plus the ally fee for a paid ally */
+const costOf=bet=>Math.round(bet*(1+A().fee)*100)/100;
+const takePracticeCard=({r,s})=>S.deck.splice(S.deck.findIndex(c=>c.r===r&&c.s===s),1)[0];
+function setAlly(i){
+ clearAllyReaction();
+ S.ally=i;setPokerTable();S.result=null;S.slots=[];S.hole=[];S.cur=null;
+ bumpAlly();tone(i>0?620:520,.12,'triangle');render()}
 
 let AC=null;
 function tone(f,d=.12,type='sine',v=.08){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
@@ -324,8 +372,9 @@ function render(flipCur,flipSlot){
   character.classList.toggle('is-active',i===S.ally);
  });
  $('allyN').textContent=S.ally<0?'No Ally Selected':al.n;
- $('allyB').innerHTML=S.ally<0?'Choose an ally to get started.':al.short;
+ $('allyB').innerHTML=S.ally<0?'Choose an ally to get started.':al.short+(al.fee?` <b>Ally fee +${al.fee*100}% bet.</b>`:'');
  $('chgBtn').disabled=roundLocked();
+ if(roundLocked())setMenu(false);
  const g=nGuesses();
  $('turn').textContent=S.playing?`Guess ${Math.min(guessesMade()+1,g)}/${g}`:`${OPEN} open · ${g} guesses`;
  $('slots').style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
@@ -351,9 +400,127 @@ function render(flipCur,flipSlot){
  $('betDn').disabled=$('betUp').disabled=S.playing;
  const mb=$('mainBtn');
  if(S.playing){mb.innerHTML=`CASH OUT<br><span style="font-size:14px">${fmt(S.bet*S.prod)}</span>`;mb.disabled=S.busy||!live}
- else{mb.textContent=S.ally<0?'CHOOSE ALLY':'PLACE BET '+fmt(BETS[S.betI]);mb.disabled=S.busy}
+ else{mb.textContent=S.ally<0?'CHOOSE ALLY':'PLACE BET '+fmt(costOf(BETS[S.betI]));mb.disabled=S.busy}
  $('hist').innerHTML=S.hist.map(h=>`<span class="chip ${h.c}">${h.t}</span>`).join('');
+ if(tutorialStep)renderTutorial();
 }
+
+function renderTutorial(){
+ const app=$('app'),coach=$('tutorialCoach'),next=$('tutorialNext');
+ const move=coach.hidden||app.dataset.tutorial!==tutorialStep;
+ const allowed=[];
+ const highlight=[];
+ $('payBtn').disabled=$('helpBtn').disabled=false;
+ const board=app.querySelector('.board'),bottom=app.querySelector('.bottom');
+ let title,detail,anchor,focus,nextLabel;
+ switch(tutorialStep){
+  case 'pick':return;
+  case 'bet':
+   title='Place your first bet';
+   detail='Select Place Bet to deal the opening card. This practice round uses no coins.';
+   anchor=bottom;focus=$('mainBtn');allowed.push(focus);
+   break;
+  case 'guess':
+  case 'continue':{
+   const first=tutorialStep==='guess';
+   const guess=practiceGuesses[first?0:guessesMade()];
+   const current=$('slots').children[S.slots.length-1];
+   title=first?'Guess the next card based on the open card':'Keep revealing cards';
+   detail=guess
+    ?(first?'Try Higher to guess that the next card outranks the open card.':`Compare with the latest open card. Try ${guess.label} for your next guess.`)
+    :'You revealed every card. See how your poker hand affects the payout.';
+   anchor=$('opts');
+   if(current)highlight.push(current);
+   if(guess&&!S.busy){
+    focus=$('opts').querySelector(`[data-o="${guess.option}"]`);
+    allowed.push(focus);
+   }
+   break;
+  }
+  case 'winning':
+   title='Winning guess';
+   detail=`The number under the card is your running multiplier, now ${fx(S.prod)}. Each correct guess multiplies it again.`;
+   anchor=$('opts');focus=next;nextLabel='Keep Opening';
+   highlight.push($('slots').querySelector('.sm-mult.w'),$('fTot').parentElement);
+   break;
+  case 'payout':
+   title='Find the poker payouts';
+   detail='Select Payout to see how each poker hand changes your final multiplier.';
+   anchor=board;focus=$('payBtn');allowed.push(focus);
+   break;
+  case 'table':
+   title='Read the payout table';
+   detail='Win every guess to apply the multiplier beside your poker hand. A Flush at ×3 triples your running multiplier.';
+   anchor=$('payTip');focus=next;nextLabel='Continue';
+   highlight.push(anchor);
+   break;
+  case 'switch':
+   title='Switch your ally';
+   detail='Select Switch Ally to compare the characters between rounds.';
+   anchor=bottom;focus=$('chgBtn');allowed.push(focus);
+   break;
+  case 'allies':
+   title='Meet your allies';
+   detail='Select an ally for your next round, or keep your current ally and start playing.';
+   anchor=$('allyMenu');focus=next;nextLabel='Start Playing';
+   allowed.push(...anchor.querySelectorAll('.mi'));
+   highlight.push(anchor);
+   break;
+ }
+ if(allowed.includes(focus))highlight.push(focus);
+ app.querySelectorAll('.tutorial-focus').forEach(el=>el.classList.remove('tutorial-focus'));
+ highlight.forEach(el=>el?.classList.add('tutorial-focus'));
+ app.querySelectorAll('button:not(#tutorialNext)').forEach(btn=>{
+  if(!allowed.includes(btn))btn.disabled=true;
+ });
+ if(move||$('tutorialDetail').textContent!==detail){
+  $('tutorialTitle').textContent=title;
+  $('tutorialDetail').textContent=detail;
+ }
+ next.hidden=!nextLabel;
+ if(nextLabel)next.textContent=nextLabel;
+ coach.hidden=false;
+ if(move){
+  app.dataset.tutorial=tutorialStep;
+  anchor.before(coach);
+  coach.scrollIntoView({block:'nearest'});
+  if(tutorialStep==='table'||tutorialStep==='allies'){
+   anchor.scrollIntoView({block:'nearest'});
+   coach.scrollIntoView({block:'nearest'});
+  }
+  focus?.focus({preventScroll:true});
+  if(focus&&allowed.includes(focus))focus.scrollIntoView({block:'nearest'});
+ }else if(focus&&allowed.includes(focus)&&document.activeElement!==focus){
+  focus.focus({preventScroll:true});
+  focus.scrollIntoView({block:'nearest'});
+ }
+}
+
+function endTutorial(ally=S.ally){
+ tutorialStep=null;
+ try{localStorage.setItem(tutorialKey,'done')}catch{}
+ const app=$('app');
+ delete app.dataset.tutorial;
+ app.querySelectorAll('.tutorial-focus').forEach(el=>el.classList.remove('tutorial-focus'));
+ $('tutorialCoach').hidden=true;
+ setMenu(false);
+ $('chgBtn').after($('allyMenu'));
+ $('helpBtn').disabled=$('payBtn').disabled=false;
+ S.prod=1;
+ setAlly(ally);
+ $('mainBtn').focus();
+}
+
+$('tutorialNext').onclick=()=>{
+ if(tutorialStep==='allies'){endTutorial();return}
+ if(tutorialStep==='winning')tutorialStep='continue';
+ else if(tutorialStep==='table'){
+  setPayout(false);
+  $('payBtn').after($('payTip'));
+  tutorialStep='switch';
+ }
+ render();
+};
 function pop(html,cls,ms=1200){const d=document.createElement('div');d.className='pop '+cls;d.innerHTML=html;d.style.animationDuration=ms+'ms';$('app').appendChild(d);setTimeout(()=>d.remove(),ms)}
 async function popWait(html,cls,ms){pop(html,cls,ms);await sleep(ms*.8)}
 function flash(col){const d=document.createElement('div');d.className='flash';d.style.background=col;$('app').appendChild(d);setTimeout(()=>d.remove(),500)}
@@ -385,29 +552,69 @@ function closeModal(){$('modal').classList.remove('on')}
 
 function showPicker(){
  if(roundLocked())return;
- openModal(`<h2>Choose an Ally</h2><p style="text-align:center">Your ally stays with you across rounds. You can switch between rounds.</p>
-  <div class="picks">${ALLIES.map((a,i)=>`<button class="pick" data-a="${i}" aria-current="${S.ally===i}" style="--ac:${a.col}"><img class="avatar" src="${PORTRAITS[i]}" alt=""><div><h4>${a.n}</h4><p>${a.long}</p><span class="tag">${a.tag}</span></div></button>`).join('')}</div>`);
+ openModal(`<h2>Choose an Ally</h2><p style="text-align:center">Cowboy Rabbit is free. Buffalo Knight and Joker cost <b>1.5x your bet</b> per round. You can switch allies between rounds.</p>
+  <div class="picks">${ALLIES.map((a,i)=>`<button class="pick" data-a="${i}" aria-current="${S.ally===i}" style="--ac:${a.col}"><img class="avatar" src="${PORTRAITS[i]}" alt=""><div><h4>${a.n}</h4><p>${a.long}</p><span class="tag">${a.tag}</span>${a.fee?`<span class="tag fee">${1+a.fee}x bet</span>`:''}</div></button>`).join('')}</div>`);
  $('mbox').querySelectorAll('.pick').forEach(b=>b.onclick=()=>{
   if(roundLocked())return;
-  clearAllyReaction();
-  S.ally=+b.dataset.a;setPokerTable();S.result=null;S.slots=[];S.hole=[];S.cur=null;closeModal();bumpAlly();tone(520,.12,'triangle');render()
- })}
+  closeModal();
+  $('app').inert=false;
+  if(tutorialStep==='pick')tutorialStep='bet';
+  setAlly(+b.dataset.a);
+ });
+ $('app').inert=true;
+ $('mbox').querySelector('.pick').focus();
+}
+/* Switch Ally dropdown: the 3 allies, pick one to switch (paid allies show their 1.5x bet cost) */
+function setMenu(on){const m=$('allyMenu');if(!m)return;m.hidden=!on;$('chgBtn').setAttribute('aria-expanded',String(on))}
+function openAllyMenu(){
+ if(roundLocked())return;
+ const m=$('allyMenu');
+ if(!m.hidden){setMenu(false);return}
+ const tour=tutorialStep==='switch';
+ m.innerHTML=ALLIES.map((a,i)=>`<button class="mi" type="button" role="menuitemradio" aria-checked="${S.ally===i}" data-a="${i}" style="--ac:${a.col}"><img src="${PORTRAITS[i]}" alt=""><span><b>${a.n}</b><small>${a.tag} · ${a.fee?`<span class="fee">${1+a.fee}x bet</span>`:'Free'}</small>${tour?`<small class="tutorial-perk">${a.short}</small>`:''}</span></button>`).join('');
+ m.querySelectorAll('.mi').forEach(b=>b.onclick=e=>{
+  e.stopPropagation();
+  if(tutorialStep==='allies'){endTutorial(+b.dataset.a);return}
+  setMenu(false);
+  const i=+b.dataset.a;if(roundLocked()||i===S.ally)return;
+  setAlly(i);
+  if(A().fee)toast(`${A().ic} ${A().n} · round costs ${fmt(costOf(BETS[S.betI]))}`)});
+ setMenu(true);
+ if(tour){
+  $('app').querySelector('.brass-table').appendChild(m);
+  tutorialStep='allies';render();
+ }else (m.querySelector('[aria-checked="true"]')||m.querySelector('.mi')).focus();
+}
+document.addEventListener('click',e=>{if(tutorialStep!=='allies'&&!e.target.closest('.chgWrap'))setMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tutorialStep!=='allies'&&!$('allyMenu').hidden){setMenu(false);$('chgBtn').focus()}});
 
 function newRound(){
  if(roundLocked())return;
  if(S.ally<0){showPicker();return}
  /* one bet for the whole round, charged up front */
- const bet=BETS[S.betI];
- if(S.bal<bet){toast('Insufficient balance');return}
+ /* a paid ally adds its fee on top of the bet; payouts are still computed on the base bet */
+ const practice=tutorialStep==='bet',bet=BETS[S.betI],cost=costOf(bet);
+ if(!practice&&S.bal<cost){toast('Insufficient balance');return}
  clearAllyReaction();
- S.bal-=bet;S.bet=bet;S.stake=bet;S.deck=build();
+ if(!practice)S.bal-=cost;
+ S.bet=bet;S.stake=cost;S.deck=build();
  /* the open card is dealt only after the bet is placed, and it is part of the hand */
- S.slots=[];for(let i=0;i<OPEN;i++)S.slots.push({card:drawOpeningCard(),open:true});
+ S.slots=[];
+ if(practice){
+  /* Reserve the guided draws before dealing the two random hole cards. */
+  S.slots.push({card:takePracticeCard({r:7,s:0}),open:true});
+  const cards=practiceGuesses.map(g=>takePracticeCard(g.card));
+  S.hole=S.deck.splice(0,HOLE);
+  S.deck.unshift(...cards);
+  tutorialStep='guess';
+ }else{
+  for(let i=0;i<OPEN;i++)S.slots.push({card:drawOpeningCard(),open:true});
+  /* Hole cards are face up in front of the ally and count toward the poker hand. */
+  S.hole=S.deck.splice(0,HOLE);
+ }
  S.cur=S.slots[OPEN-1].card;
- /* 2 hole cards for the player, face up in front of the ally; they only count toward the poker hand */
- S.hole=S.deck.splice(0,HOLE);
  S.prod=1;S.result=null;S.playing=true;S.busy=false;S.hl=false;S.settled=false;
- tone(440,.1);render(true)}
+ tone(440,.1);render(true,0)}
 
 async function guess(o){
  if(!S.playing||S.busy)return;
@@ -424,6 +631,7 @@ async function guess(o){
  else if(won){reactAlly('win');tone(660,.1,'triangle');fxText('×'+m.toFixed(2))}
  else{await bust();return}
  if(guessesMade()===nGuesses()){await finish();return}
+ if(tutorialStep==='guess')tutorialStep='winning';
  S.busy=false;render()}
 
 /* a missed guess ends the round and the whole bet is lost (cash out before a risky guess to keep your multiplier) */
@@ -473,9 +681,10 @@ async function countTo(el,from,to,ms){const t0=performance.now();
  await new Promise(res=>{const step=now=>{const k=Math.min(1,(now-t0)/ms);el.textContent=fmt(from+(to-from)*(1-Math.pow(1-k,3)));k<1?requestAnimationFrame(step):res()};requestAnimationFrame(step)})}
 
 async function finish(){
+ const practice=tutorialStep==='continue';
  const cards=[...S.hole,...S.slots.map(s=>s.card)],hc=handCat(cards),c=hc.c,x=T[c],total=S.prod*x,win=S.bet*total;
  S.result={c,used:hc.used,win};S.playing=false;S.busy=true;S.hl=false;S.settled=false;
- pushHist(histText(win,S.stake),win>=S.stake?(win>=S.stake*5?'big':''):'lose');
+ if(!practice)pushHist(histText(win,S.stake),win>=S.stake?(win>=S.stake*5?'big':''):'lose');
  render();
  await sleep(350);
  /* 1. highlight every card of the hand */
@@ -491,7 +700,9 @@ async function finish(){
  await flyMult(ribbon,$('payoutBox'),'×'+x);
  resize.disconnect();ribbon.remove();
  await countTo($('payout'),S.bet*S.prod,win,600);
- S.settled=true;S.bal+=win;
+ S.settled=true;
+ if(practice)tutorialStep='payout';
+ else S.bal+=win;
  if(x>1)jingle([784,988,1175]);
  S.busy=false;render()}
 function cashOut(){
@@ -510,24 +721,35 @@ function cashOut(){
 
 $('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)guess(b.dataset.o)});
 $('mainBtn').onclick=()=>{if(!S.playing)newRound();else cashOut()};
-$('chgBtn').onclick=showPicker;
+$('chgBtn').onclick=openAllyMenu;
 $('betDn').onclick=()=>{if(S.betI>0){S.betI--;render()}};
 $('betUp').onclick=()=>{if(S.betI<BETS.length-1){S.betI++;render()}};
 /* published poker hand payouts for every ally (built from TABLES so the rules never drift from the game) */
 const pokerTableHTML=()=>`<table class="paytable"><thead><tr><th>Poker hand</th><th>Payout</th></tr></thead><tbody>${NAMES.map((n,i)=>
  `<tr><td>${n}${i===5?'<small> (Buffalo Knight: 4 same suit)</small>':''}${i===9?'<small> (Joker only)</small>':''}</td><td>×${PAYTABLE[i]}</td></tr>`).join('')}</tbody></table>`;
 /* poker payout tooltip: click toggles (touch), hover opens on desktop, Esc / outside click closes */
+function setPayout(on){$('payTip').hidden=!on;$('payBtn').setAttribute('aria-expanded',String(on))}
 {const btn=$('payBtn'),tip=$('payTip');
  tip.innerHTML=`<b class="tip-title">Poker hand payouts</b>${pokerTableHTML()}<small class="tip-note">Multiplies your multiplier when every guess wins.</small>`;
- const set=on=>{tip.hidden=!on;btn.setAttribute('aria-expanded',String(on))};
- btn.onclick=e=>{e.stopPropagation();set(tip.hidden)};
- if(matchMedia('(hover:hover)').matches){btn.onmouseenter=()=>set(true);btn.parentElement.onmouseleave=()=>set(false)}
- document.addEventListener('click',e=>{if(!tip.hidden&&!tip.contains(e.target))set(false)});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)})}
+ btn.onclick=e=>{
+  e.stopPropagation();
+  if(tutorialStep==='payout'){
+   btn.parentElement.before(tip);
+   setPayout(true);
+   tutorialStep='table';render();
+  }else setPayout(tip.hidden);
+ };
+ if(matchMedia('(hover:hover)').matches){
+  btn.onmouseenter=()=>{if(!tutorialStep)setPayout(true)};
+  btn.parentElement.onmouseleave=()=>{if(!tutorialStep)setPayout(false)};
+ }
+ document.addEventListener('click',e=>{if(tutorialStep!=='table'&&!tip.hidden&&!tip.contains(e.target))setPayout(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tutorialStep!=='table')setPayout(false)})}
 $('helpBtn').onclick=()=>{
  openModal(`<h2>How to Play</h2>
- <h3>Allies</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>. ${a.long}</li>`).join('')}</ul>
- <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck and opens <b>one card ranked 4 through Queen</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, SNAP (the exact same rank), a suit, or red or black. You make 4 guesses (5 with Cowboy Rabbit).</li><li>You place <b>one bet</b> for the whole round. Every correct guess <b>multiplies</b> your running multiplier by the door's multiplier, so it keeps climbing.</li><li><b>A miss loses your bet.</b> Cash out any time after your multiplier has grown to keep it.</li><li>A Joker is a push: the multiplier stays as it is and the round continues. A card of the same rank loses Higher/Lower, so pick SNAP to win on it.</li><li>Every round also deals you <b>2 hole cards</b>, shown in front of your ally. Your poker hand is the <b>best 5</b> of your hole cards, the open card and your guessed cards.</li></ul>
+ <h3>Allies</h3><ul>${ALLIES.map(a=>`<li>${a.ic} <b>${a.n}</b>${a.fee?` (costs <b>${1+a.fee}x bet</b>)`:''}. ${a.long}</li>`).join('')}</ul>
+ <p>Cowboy Rabbit is free. With Buffalo Knight or Joker, each round costs 1.5x your bet. Payouts are still based on your bet; the extra half is the ally fee. Change ally between rounds from the Switch Ally menu.</p>
+ <h3>Guess the Next Card</h3><ul><li>Each bet deals a freshly shuffled 52-card deck and opens <b>one card ranked 4 through Queen</b> for free. Choosing Joker adds two Jokers to the deck.</li><li>Then guess the next card: higher or lower, SNAP (the exact same rank), a suit, or red or black. You make 4 guesses.</li><li>You place <b>one bet</b> for the whole round. Every correct guess <b>multiplies</b> your running multiplier by the door's multiplier, so it keeps climbing.</li><li><b>A miss loses your bet.</b> Cash out any time after your multiplier has grown to keep it.</li><li>A Joker is a push: the multiplier stays as it is and the round continues. A card of the same rank loses Higher/Lower, so pick SNAP to win on it.</li><li>Every round also deals you <b>2 hole cards</b>, shown in front of your ally. Your poker hand is the <b>best 5</b> of your hole cards, the open card and your guessed cards.</li></ul>
  <h3>Payouts</h3><p>Cash out pays <b>bet × multiplier</b>. Win every guess and the round pays <b>bet × multiplier × poker hand multiplier</b>. Every hand pays at least 1x, and all allies share the same table. History shows payout ÷ bet.</p>${pokerTableHTML()}
  <h3>Cash Out Early</h3><p>Once your multiplier is above 1x you can cash out at bet × multiplier. Cashing out skips the poker hand bonus.</p>
  <button class="btn" id="mClose">Got It</button>`);
